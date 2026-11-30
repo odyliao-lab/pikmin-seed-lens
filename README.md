@@ -6,11 +6,11 @@
   <img src="docs/images/readme/illustration.jpg" width="260" alt="皮克敏拿著放大鏡觀察花苗的示意插畫">
 </p>
 
-**[下載 0.19.0 預覽版 APK](https://github.com/odyliao-lab/pikmin-control-center-releases/releases/tag/seed-lens-v0.19.0)** · 開發者：odyliao-lab
+**[下載 0.19.2 預覽版 APK](https://github.com/odyliao-lab/pikmin-control-center-releases/releases/tag/seed-lens-v0.19.2)** · 開發者：odyliao-lab
 
-0.19.0 配對遊戲 157.0、158.0 及 158.1。遊戲 156.1 使用[舊版 0.7.3 APK](https://github.com/odyliao-lab/pikmin-control-center-releases/releases/tag/seed-lens-v0.7.3)（僅花苗名稱顯示）。
+0.19.2 配對遊戲 157.0、158.0 及 158.1。遊戲 156.1 使用[舊版 0.7.3 APK](https://github.com/odyliao-lab/pikmin-control-center-releases/releases/tag/seed-lens-v0.7.3)（僅花苗名稱顯示）。
 
-0.19.0 預覽版已在 MuMu Android 15 驗證 158.1（1795053102）的花苗、成年皮克敏、精華／花瓣、重開自動套用和關閉還原。GPS 複製已用花苗及水果實測，探險待派期限等文字仍待分項驗證。[本版說明](docs/RELEASE_0190.md) · [驗證紀錄](docs/VALIDATION.md)
+0.19.2 已在 MuMu Android 12（API 32）與遊戲 158.1（1795053102）驗證冷啟動自動套用、花苗清單、成年皮克敏、待派探險期限、精華／花瓣、GPS 複製與關閉還原。同機偵測到控制中心時，工具與診斷頁會提示改用獨立模擬器。[本版說明](docs/RELEASE_0192.md) · [驗證紀錄](docs/VALIDATION.md)
 
 ## 功能
 
