@@ -75,6 +75,9 @@ public final class AllOffControllerTest {
    check(consent.gpsOn&&!consent.operations.saved[4]&&consent.gpsText.contains("首次"));check(consent.arm());settle(consent);check(consent.operations.saved[4]);
    // Monitor only loads after settings sync and a fresh eligible foreground process.
    consent.operations.game=owner;consent.operations.front=true;consent.operations.allowEnable=true;
+   consent.operations.starting=true;consent.monitor();settle(consent);
+   check(consent.operations.enableCalls==0&&consent.autoAttempt==null&&consent.reason.contains("等待遊戲啟動"));
+   consent.operations.starting=false;
    consent.monitor();settle(consent);check(consent.operations.enableCalls==1&&consent.autoAttempt.same(owner));
    consent.monitor();settle(consent);check(consent.operations.enableCalls==1);
    consent.barrier=owner;consent.autoAttempt=null;consent.monitor();settle(consent);check(consent.operations.enableCalls==1);
