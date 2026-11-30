@@ -241,7 +241,7 @@ final class LensController {
             LensContext current=null;String raw=null,gps=null,version=null;boolean failed=false;
             try{current=operations.readContext();if(current!=null){LensOperations.Result result=operations.displayReports(current);LensOperations.Reply r=result.reply;if(r.exit==0&&r.complete){
                 String header=r.output.startsWith("LENS_SESSION\t")&&r.output.indexOf('\n')>=0?r.output.substring(0,r.output.indexOf('\n')+1):"";
-                StringBuilder display=new StringBuilder();for(String line:r.output.split("\n")){if(line.startsWith("LENS_GPS_REPORT\t")){if(gps!=null)throw new IllegalStateException("duplicate GPS report");gps=header+line.substring("LENS_GPS_REPORT\t".length())+"\n";}else display.append(line).append('\n');}raw=display.toString();version=result.version;
+                StringBuilder display=new StringBuilder();for(String line:r.output.split("\n")){if(line.startsWith("LENS_GPS_REPORT\t")){if(gps!=null)throw new IllegalStateException("duplicate GPS report");gps=header+line.substring("LENS_GPS_REPORT\t".length())+"\n";}else display.append(line).append('\n');}raw=display.toString();version=Compatibility.rendererVersion(result.version,result.code);
             }else failed=true;}}catch(Exception ignored){failed=true;raw=null;gps=null;}
             final String gpsResult=gps,gameVersion=version;
             final LensContext owner=current;final String text=raw;final boolean failure=failed;

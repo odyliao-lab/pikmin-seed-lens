@@ -24,6 +24,12 @@
 
 候選版會先核對對應的原生程式庫摘要、入口指令及文字入口，再套用該版本的顯示程式。App 以套件管理員核對的版本讀取回報，兩版均要求目前 APK build 和同程序的原生回報。首次裝置驗收須覆蓋四組顯示、GPS 剪貼簿、關閉還原、重開後重新套用，以及同一新版對 157.0 的回歸。
 
+## 158.1 共用渲染設定（0.19.0／code62）
+
+158.1／1795053102 由 Android 15 隔離機的 Google Play 覆蓋更新。原簽章底包與 ARM64 分割套件的 SHA-256 分別為 `3c71ef49c664cd331f7a4057816a883f4074080b046e6e433fb11d547f59e3d3` 和 `86ad59ca8627bc9c3c64193a7ef52aa6251f86b2655e692640a658edb1baeb14`。
+
+兩版 APK 內的 ARM64 `libil2cpp.so` 及 `global-metadata.dat` 分別逐位元相同。158.1 共用經複核的 158.0 渲染設定。載入前依套件管理員核對 158.1／1795053102 及完整 ELF，程序內再次核對同一版號與代碼才載入渲染器。入口指令、metadata、同程序及同 APK build 回報的守門條件仍須全數符合。
+
 ## 兩個獨立相容層
 
 - 平台層：Android API、ABI、Root mount view與載入後端。ARM64與NativeBridge不同，
@@ -67,7 +73,7 @@ OFF不必取得新版本的載入資格；不能以新程序替舊UNKNOWN載入�
 
 ```powershell
 python -m unittest discover -s research -p test_profile_evidence.py
-python research/check_profile_sources.py --game1560 <private-1560-folder> --game1561 <private-1561-folder> --game1570 <private-1570-folder> --game1580 <private-1580-folder> --output <new-private-report.json>
+python research/check_profile_sources.py --game1560 <private-1560-folder> --game1561 <private-1561-folder> --game1570 <private-1570-folder> --game1580 <private-1580-folder> --game1581-apks <private-1581-apk-folder> --output <new-private-report.json>
 ```
 
 輸出必須是新檔，拒絕覆寫；工具不連裝置、不改來源、不自動核准設定檔。

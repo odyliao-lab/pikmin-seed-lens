@@ -3,13 +3,20 @@ No device operations, no automatic source changes, no compatibility certificatio
 """
 import argparse
 import copy
+import hashlib
 import json
 import re
 import struct
+import zipfile
 from pathlib import Path
 import profile_evidence as evidence
 
 REVIEWED_CODES={'156.0':1792142832,'156.1':1793076318,'157.0':1793360009,'158.0':1794902053}
+REVIEWED_ALIASES={'158.1':(1795053102,'158.0')}
+GAME1581_APKS={
+    'base.apk':('3c71ef49c664cd331f7a4057816a883f4074080b046e6e433fb11d547f59e3d3','global-metadata.dat','metadata'),
+    'split_config.arm64_v8a.apk':('86ad59ca8627bc9c3c64193a7ef52aa6251f86b2655e692640a658edb1baeb14','libil2cpp.so','elf'),
+}
 DISPLAY_HOOKS={
     'honey': ('Niantic.Ichigo.Game.Garden.Extracts.Scroll','HoneyBallEntry',
               'public void UpdateData(HoneyBallData data) { }'),
@@ -58,6 +65,34 @@ def native_profiles(text):
         raise ValueError('reviewed version/code mismatch')
     return records
 
+def native_aliases(text):
+    array=re.search(r'inline constexpr GameAlias game_aliases\[\]\s*\{(.*?)\n\};',text,re.S)
+    if not array:raise ValueError('reviewed alias array missing')
+    aliases={}
+    for line in array[1].strip().splitlines():
+        row=re.fullmatch(r'\{\{"(\d+\.\d+)",(\d+)\},"(\d+\.\d+)"\},',line.strip())
+        if not row or row[1] in aliases:raise ValueError('unparsed or duplicate alias declaration')
+        aliases[row[1]]=(int(row[2]),row[3])
+    if aliases!=REVIEWED_ALIASES:raise ValueError('unreviewed package alias')
+    return aliases
+
+def verify_alias_apks(folder,renderer_inputs):
+    verified={}
+    for filename,(expected_sha,leaf,source_kind) in GAME1581_APKS.items():
+        apk=folder/filename
+        apk_sha=evidence.sha(apk)
+        if apk_sha!=expected_sha:raise ValueError('158.1 APK identity mismatch: '+filename)
+        with zipfile.ZipFile(apk) as archive:
+            entries=[entry for entry in archive.infolist() if Path(entry.filename).name==leaf]
+            if len(entries)!=1:raise ValueError('158.1 APK member is missing or ambiguous: '+leaf)
+            with archive.open(entries[0]) as member:
+                digest=hashlib.file_digest(member,'sha256').hexdigest()
+            expected=renderer_inputs[source_kind]
+            if entries[0].file_size!=expected['size'] or digest!=expected['sha256']:
+                raise ValueError('158.1 does not share the reviewed renderer: '+leaf)
+        verified[filename]={'sha256':apk_sha,'member':leaf,'member_sha256':digest}
+    return verified
+
 def display_profiles(text):
     array=re.search(r'inline constexpr DisplayGameProfile display_profiles\[\]\s*\{(.*?)\n\};',text,re.S)
     if not array:raise ValueError('reviewed display profile array missing')
@@ -102,9 +137,11 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--game1560',type=Path,required=True);p.add_argument('--game1561',type=Path,required=True)
     p.add_argument('--game1570',type=Path,required=True);p.add_argument('--game1580',type=Path,required=True)
+    p.add_argument('--game1581-apks',type=Path,required=True)
     p.add_argument('--output',type=Path,required=True);a=p.parse_args()
     root=Path(__file__).resolve().parents[1]
     header=root/'native/renderer/game_profiles.h';profiles=native_profiles(header.read_text())
+    aliases=native_aliases(header.read_text())
     display_header=root/'native/renderer/extended_display_profile.h';displays=display_profiles(display_header.read_text())
     results={};rejected=0
     for version,folder in [('156.0',a.game1560),('156.1',a.game1561),('157.0',a.game1570),('158.0',a.game1580)]:
@@ -143,12 +180,16 @@ def main():
     fields=lambda result:{k:result['layouts'][k]['fields'] for k in map('.'.join,evidence.CLASSES)}
     if any(fields(result)!=fields(results['156.0']) for result in results.values()):
         raise ValueError('shared-layout assumption failed')
+    version_code,renderer_version=aliases['158.1']
+    alias_apks=verify_alias_apks(a.game1581_apks,results[renderer_version]['inputs'])
     report={'status':'OFFLINE_SOURCE_MATCH_NOT_DEVICE_ACCEPTANCE','header_sha256':evidence.sha(header),
             'display_header_sha256':evidence.sha(display_header),
+            'package_aliases':{'158.1':{'version_code':version_code,'renderer':renderer_version,'apks':alias_apks}},
             'shared_layout_classes':len(results['156.0']['layouts']),'rejected_mutations':rejected,'games':results}
     with a.output.open('x',encoding='utf-8') as f:json.dump(report,f,indent=2)
     count=len(results)
     hook_count=sum(len(result['hooks']) for result in results.values())
     print(f'PASS: {count} exact ELF identities, {hook_count} full-signature hook bodies/prologues, {count} text veneers, {len(evidence.CLASSES)} shared class layouts, {len(displays)} extended inventory layouts, {rejected} rejected mutations; NOT device acceptance')
+    print(f'PASS: 158.1/{version_code} APKs share the reviewed {renderer_version} ELF and metadata')
 
 if __name__=='__main__':main()

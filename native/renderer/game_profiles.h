@@ -12,6 +12,8 @@ struct GameProfile {
     unsigned layout;
     HookProfile inventory,text,canvas,expedition,detail;
 };
+struct GameVersion {const char* name{};uint64_t code{};};
+struct GameAlias {GameVersion package;const char* rendererVersion;};
 inline constexpr GameProfile game_profiles[]{
     {"156.0",1792142832,256261664,"b1a9781e8e7ddbdf984f6e3e90c7f753dd3ac149881fc9c14a46892eda6f6b5d",1,
      {0x669c4a4,{0xa9ba7bfd,0xa9016ffc,0xa90267fa,0xa9035ff8,0xa90457f6,0xa9054ff4}},
@@ -38,12 +40,27 @@ inline constexpr GameProfile game_profiles[]{
      {0x65f6854,{0xd10103ff,0xa9015ffe,0xa90257f6,0xa9034ff4,0xf004e176,0xaa0203f5}},
      {0x66037f0,{0xd102c3ff,0x6d0423e9,0xf9002bfe,0xa9066ffc,0xa90767fa,0xa9085ff8}}},
 };
+// These exact package tuples share the reviewed ELF and metadata of a renderer.
+inline constexpr GameAlias game_aliases[]{
+    {{"158.1",1795053102},"158.0"},
+};
+template<class Matches>
+GameVersion matching_game_version(const GameProfile& profile,Matches matches){
+    if(matches(profile.version,profile.versionCode))return {profile.version,profile.versionCode};
+    for(const auto& alias:game_aliases)
+        if(std::string_view(profile.version)==alias.rendererVersion&&matches(alias.package.name,alias.package.code))
+            return alias.package;
+    return {};
+}
 inline const GameProfile* profile_for_digest(uint64_t size,std::string_view sha){
     for(const auto& p:game_profiles)if(p.elfSize==size&&sha==p.elfSha)return &p;
     return nullptr;
 }
 inline const GameProfile* profile_for_version(std::string_view version,uint64_t code){
-    for(const auto& p:game_profiles)if(version==p.version&&code==p.versionCode)return &p;
+    for(const auto& p:game_profiles){
+        const auto match=matching_game_version(p,[&](const char* name,uint64_t candidate){return version==name&&code==candidate;});
+        if(match.name)return &p;
+    }
     return nullptr;
 }
 inline bool known_game_size(uint64_t size){for(const auto& p:game_profiles)if(p.elfSize==size)return true;return false;}
