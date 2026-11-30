@@ -69,5 +69,11 @@ class ProfileHeaderTests(unittest.TestCase):
         with self.assertRaises(ValueError):c.native_profiles(header)
     def test_short_prefix(self):
         with self.assertRaises(ValueError):c.native_profiles(self.header(words=5))
+    def test_exact_reviewed_alias(self):
+        alias='inline constexpr GameAlias game_aliases[]{\n    {{"158.1",1795053102},"158.0"},\n};'
+        self.assertEqual(c.native_aliases(alias),{'158.1':(1795053102,'158.0')})
+        for wrong in (alias.replace('1795053102','1794902053'), alias.replace('"158.0"','"157.0"'),
+                      alias.replace('\n};','\n    {{"158.2",1795053102},"158.0"},\n};')):
+            with self.assertRaises(ValueError):c.native_aliases(wrong)
 
 if __name__=='__main__':unittest.main()

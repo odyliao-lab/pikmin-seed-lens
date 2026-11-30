@@ -51,6 +51,10 @@ int main(){
  assert(!seed_root::fresh_display_status(paired158,123,"456",10000,"157.0"));
  const auto* game158=seed_preview::profile_for_version("158.0",1794902053);
  assert(game158&&seed_preview::profile_for_digest(game158->elfSize,game158->elfSha)==game158);
+ assert(seed_preview::profile_for_version("158.1",1795053102)==game158);
+ assert(!seed_preview::profile_for_version("158.1",1794902053));
+ assert(!seed_preview::profile_for_version("158.0",1795053102));
+ assert(!seed_preview::profile_for_version("158.2",1795053102));
  assert(!seed_preview::profile_for_version("158.0",1794902054));
  assert(!seed_preview::profile_for_digest(game158->elfSize+4,game158->elfSha));
 #if defined(__ANDROID__)

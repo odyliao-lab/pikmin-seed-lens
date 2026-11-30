@@ -41,7 +41,7 @@ final class LensOperations {
     }
     String extensionAvailability(){
         String blocked=availability();if(blocked!=null)return blocked;
-        try{PackageInfo game=gameInfo();return Compatibility.extendedProfile(game.versionName,game.getLongVersionCode())?null:"四組資訊需要精確配對的遊戲 157.0 或 158.0。";}
+        try{PackageInfo game=gameInfo();return Compatibility.extendedProfile(game.versionName,game.getLongVersionCode())?null:"四組資訊需要精確配對的遊戲 157.0、158.0 或 158.1。";}
         catch(Exception e){return "尚未找到遊戲。";}
     }
     Result execute(LensStatus.Action action,LensContext consent,Foreground foreground,Runnable pending){

@@ -91,7 +91,9 @@ void* worker(void*){
     auto gameFile=mappedGame();
     const auto* profile=gameFile.empty()?nullptr:seed_preview::verified_game_profile(gameFile.c_str());
     if(!profile){receipt.add("GAME_DIGEST_REJECTED");return nullptr;}
-    if(!bridge.version(profile->version,profile->versionCode)){receipt.add(bridge.error());return nullptr;}
+    const auto package=seed_preview::matching_game_version(*profile,
+        [&](const char* name,uint64_t code){return bridge.version(name,code);});
+    if(!package.name){receipt.add(bridge.error());return nullptr;}
     if(!receipt.add("EXACT_GAME_VERIFIED"))return nullptr;
     auto apk=ownApk();int fd=apk.empty()?-1:open(apk.c_str(),O_RDONLY|O_CLOEXEC|O_NOFOLLOW);
     struct Close{int fd;~Close(){if(fd>=0)close(fd);}} closeApk{fd};
@@ -99,7 +101,7 @@ void* worker(void*){
     if(fd<0||!seed_root::verified_apk_payload(fd,"assets/libseed_display.so",SEED_BRIDGE_RENDERER_SHA,payload)){
         receipt.add("RENDERER_APK_REJECTED");return nullptr;}
     struct stat pinned{},current{};
-    if(!self()||startTicks()!=start||!bridge.version(profile->version,profile->versionCode)||!pmFile(apk)
+    if(!self()||startTicks()!=start||!bridge.version(package.name,package.code)||!pmFile(apk)
        ||fstat(fd,&pinned)||stat(apk.c_str(),&current)||pinned.st_dev!=current.st_dev
        ||pinned.st_ino!=current.st_ino||pinned.st_size!=current.st_size){receipt.add("IDENTITY_OR_APK_CHANGED");return nullptr;}
     if(!receipt.add("CALLING_ARM64_LOAD_UNKNOWN_UNTIL_RETURN"))return nullptr;

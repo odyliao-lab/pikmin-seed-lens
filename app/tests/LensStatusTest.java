@@ -14,6 +14,11 @@ public final class LensStatusTest {
         LensStatus.Action read=LensStatus.Action.READ,on=LensStatus.Action.ENABLE,off=LensStatus.Action.OFF;
         expect(LensStatus.Phase.UNVERIFIED,LensStatus.unverified());
         expect(LensStatus.Phase.ON,parse(read,0,H+R,true));
+        String renderer158=R.replace("157.0","158.0");
+        expect(LensStatus.Phase.ON,LensStatus.parse(read,0,H+renderer158,true,true,100000,"158.1",1795053102L,S));
+        expect(LensStatus.Phase.UNVERIFIED,LensStatus.parse(read,0,H+renderer158,true,true,100000,"158.1",1794902053L,S));
+        expect(LensStatus.Phase.UNVERIFIED,LensStatus.parse(read,0,H+R,true,true,100000,"158.1",1795053102L,S));
+        expect(LensStatus.Phase.UNVERIFIED,LensStatus.parse(read,0,H+renderer158.replace("158.0","158.1"),true,true,100000,"158.1",1795053102L,S));
         expect(LensStatus.Phase.WAITING,parse(read,0,H+R.replace("ready","waiting-cards"),true));
         expect(LensStatus.Phase.OFF,parse(read,0,H+R.replace("\t1\t5","\t0\t5"),true));
         expect(LensStatus.Phase.WAITING,parse(on,0,H+ON+R,true));

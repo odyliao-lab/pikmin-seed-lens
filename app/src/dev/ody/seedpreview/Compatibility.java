@@ -14,7 +14,14 @@ public final class Compatibility {
     private static long extendedVersionCode(String version){
         if("157.0".equals(version))return 1793360009L;
         if("158.0".equals(version))return 1794902053L;
+        if("158.1".equals(version))return 1795053102L;
         return 0;
+    }
+    // The native report names the byte-identical renderer profile. Admission
+    // still requires a separately reviewed package name/version-code pair.
+    static String rendererVersion(String version,long code){
+        if(!exactProfile(version,code))return null;
+        return "158.1".equals(version)?"158.0":version;
     }
     static boolean extendedProfile(String version,long code){
         long expected=extendedVersionCode(version);

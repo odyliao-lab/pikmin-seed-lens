@@ -65,10 +65,11 @@ final class LensStatus {
         try{return Long.parseLong(value);}catch(NumberFormatException e){return -1;}
     }
     private static boolean renderer(String row,LensContext session,long now,String version,long code){
-        if(session==null||!Compatibility.exactProfile(version,code)||row.length()>512)return false;
+        String rendererVersion=Compatibility.rendererVersion(version,code);
+        if(session==null||rendererVersion==null||row.length()>512)return false;
         String[] f=row.split("\t",-1);
         if(f.length!=11||!f[0].equals("v1")||!f[2].equals(Integer.toString(session.game.pid))||
-            !f[3].equals(version)||!f[10].equals(Long.toString(session.game.start))||
+            !f[3].equals(rendererVersion)||!f[10].equals(Long.toString(session.game.start))||
             !(f[4].equals("ready")||f[4].equals("waiting-cards")))return false;
         long stamp=decimal(f[1]);
         if(stamp<0||now<0||stamp>now+2000||stamp<now-5000)return false;
