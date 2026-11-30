@@ -14,6 +14,7 @@ final class LensController {
     interface Observer { void changed(); }
     interface Confirmation { void finished(LensContext context,boolean blocked); }
     private static LensController instance;
+    private static final String STARTUP_WAIT="等待遊戲啟動完成，請先留在遊戲內。";
     static synchronized LensController get(Context context){if(instance==null)instance=new LensController(context);return instance;}
     final LensOperations operations;
     final SharedPreferences preferences;
@@ -213,6 +214,7 @@ final class LensController {
         if(anyGroup()&&!armed())return "選擇已保存，等待首次套用確認";
         if(anyGroup()&&(operations.extensionAvailability()!=null
                 ||Boolean.TRUE.equals(gpsOn)&&operations.gpsAvailability()!=null))return "目前環境不符；請開啟診斷查看";
+        if(reason.equals(STARTUP_WAIT))return STARTUP_WAIT;
         if(!reason.isEmpty())return "核對未通過；請開啟透視鏡查看";
         return overview();
     }
@@ -251,16 +253,17 @@ final class LensController {
     void monitor(){
         if(pendingOff()||settingsDirty||!armed()||!groupsKnown()||!anyGroup()||!active.compareAndSet(false,true))return;
         worker.execute(()->{
-            LensContext found=null;boolean front=false;String unsupported=operations.extensionAvailability();String error="";
-            try{if(unsupported==null){found=operations.readContext();front=found!=null&&operations.gameForeground();}}catch(Exception denied){error="等待 Root 或遊戲程序核對；將自動重試。";}
+            LensContext found=null;LensOperations.GameReadiness readiness=LensOperations.GameReadiness.NOT_FOREGROUND;
+            String unsupported=operations.extensionAvailability(),error="";
+            try{if(unsupported==null){found=operations.readContext();if(found!=null)readiness=operations.gameReadiness(found);}}catch(Exception denied){error="等待 Root 或遊戲程序核對；將自動重試。";}
             final String failure=error;
-            final LensContext current=found;final boolean foreground=front;
+            final LensContext current=found;final LensOperations.GameReadiness gameReadiness=readiness;
             main.post(()->{
                 active.set(false);
                 if(pendingOff()||settingsDirty||!armed()||!anyGroup()){kick();return;}
                 if(!failure.isEmpty()){reason=failure;reportReadFailed=true;contextChecked=false;notifyView();return;}
                 if(unsupported!=null){reason=unsupported;notifyView();return;}
-                if(reason.startsWith("等待 Root 或遊戲程序核對"))reason="";
+                if(reason.startsWith("等待 Root 或遊戲程序核對")||reason.equals(STARTUP_WAIT))reason="";
                 if(current==null){
                     reportContext=null;reportRaw=null;gpsRaw=null;contextChecked=true;reportReadFailed=false;
                     // Do not erase the last load failure when that game exits.
@@ -274,9 +277,13 @@ final class LensController {
                 reportContext=current;contextChecked=true;reportReadFailed=false;
                 boolean runnable=false;for(Boolean on:groupOn)runnable|=Boolean.TRUE.equals(on);
                 runnable|=Boolean.TRUE.equals(gpsOn)&&operations.gpsAvailability()==null;
-                if(!runnable||!foreground||autoAttempt!=null&&autoAttempt.same(current)){notifyView();return;}
+                if(!runnable||autoAttempt!=null&&autoAttempt.same(current)){notifyView();return;}
+                if(gameReadiness!=LensOperations.GameReadiness.READY){
+                    if(gameReadiness==LensOperations.GameReadiness.STARTING)reason=STARTUP_WAIT;
+                    notifyView();return;
+                }
                 reportContext=current;reportRaw=null;reason="";
-                execute(LensStatus.Action.ENABLE,current,true,()->operations.gameForeground());
+                execute(LensStatus.Action.ENABLE,current,true,()->operations.gameReadiness(current)==LensOperations.GameReadiness.READY);
             });
         });
     }

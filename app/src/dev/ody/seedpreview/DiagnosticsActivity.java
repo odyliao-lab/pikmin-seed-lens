@@ -15,7 +15,7 @@ import java.util.concurrent.*;
 /** A separate lightweight process also reachable from the launcher long-press shortcut. */
 public final class DiagnosticsActivity extends Activity {
  ForestStyle style;LinearLayout results;TextView notice;Button basic,root,preview,retry;
- Map<String,String> facts;boolean busy,namespaceMismatch;String exportJson;
+ Map<String,String> facts;boolean busy,namespaceMismatch;String exportJson,controlCenterBlock;
  final ExecutorService worker=Executors.newSingleThreadExecutor();final Handler handler=new Handler(Looper.getMainLooper());
  final Runnable updatePoll=new Runnable(){public void run(){if(updates!=null)try{updates.render();}catch(RuntimeException ignored){}handler.postDelayed(this,1000);}};
  LensUpdateCard updates;
@@ -51,14 +51,15 @@ public final class DiagnosticsActivity extends Activity {
  void scan(boolean checkRoot){
   if(busy)return;busy=true;buttons();notice.setText(checkRoot?"等待 Root 授權，最多 20 秒…":"正在檢查版本與 App 內建檔案…");
   worker.execute(()->{Map<String,String> found=DiagnosticCollector.basic(this);
+   String conflict=LensOperations.controlCenterBlock(this);
    final RootDiagnostic result=checkRoot?DiagnosticCollector.root():RootDiagnostic.failure("not_checked");
    found.put("root",result.root);found.put("bridge",result.bridge);found.put("selinux",result.selinux);
-   final Map<String,String> value=found;runOnUiThread(()->{if(isDestroyed())return;facts=value;namespaceMismatch=result.namespaceMismatch;busy=false;buttons();render();});});
+   final Map<String,String> value=found;runOnUiThread(()->{if(isDestroyed())return;facts=value;namespaceMismatch=result.namespaceMismatch;controlCenterBlock=conflict;busy=false;buttons();render();});});
  }
  void buttons(){basic.setEnabled(!busy);root.setEnabled(!busy);preview.setEnabled(!busy&&facts!=null);for(Button b:new Button[]{basic,root,preview})b.setAlpha(b.isEnabled()?1f:0.45f);}
  void render(){
   results.removeAllViews();notice.setText("Android "+facts.get("android_release")+"／API"+facts.get("android_api")+" · "+facts.get("abi")+"\n遊戲 "+facts.get("game_version")+"／"+facts.get("game_code")+"\nRoot："+rootLabel(facts.get("root")));
-  style.add(results,style.text(FirstUseCheck.summary(facts,namespaceMismatch),14,style.ink,false),10);
+  style.add(results,style.text(FirstUseCheck.summary(facts,namespaceMismatch,controlCenterBlock),14,style.ink,false),10);
   for(String text:DiagnosisPolicy.advice(facts,namespaceMismatch)){LinearLayout card=style.card();style.add(card,style.text(text,14,style.ink,false),0);style.add(results,card,10);}
  }
  String rootLabel(String s){if(namespaceMismatch)return "已取得 UID0，掛載命名空間不符";if("granted".equals(s))return "已取得（不代表遊戲可載入）";if("not_checked".equals(s))return "尚未檢查";if("unavailable".equals(s))return "找不到指令";if("timeout".equals(s))return "逾時，結果未確認";return "未取得／無法確認";}

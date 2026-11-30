@@ -2,6 +2,7 @@ package dev.ody.seedpreview;
 
 import android.content.Context;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.os.Build;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -12,7 +13,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** Same guarded native operations; no UI preference can authorize an operation. */
 final class LensOperations {
     interface Foreground { boolean showGame() throws Exception; }
-    static final String CONTEXT_SCRIPT="set -eu\n[ $(id -u) = 0 ]\np=$(pidof com.nianticlabs.pikmin || true); case \"$p\" in ''|*[!0-9]*) exit 3;; esac\nt=$(sed 's/.*) //' /proc/$p/stat | awk '{print $20}')\nb=$(cat /proc/sys/kernel/random/boot_id)\nprintf '%s\\t%s\\t%s\\n' \"$p\" \"$t\" \"$b\"\n";
+    enum GameReadiness { NOT_FOREGROUND, STARTING, READY }
+    private static final int API32_STARTUP_SECONDS=90;
+    private static final String GAME_CONTEXT="set -eu\n[ $(id -u) = 0 ]\np=$(pidof com.nianticlabs.pikmin || true); case \"$p\" in ''|*[!0-9]*) exit 3;; esac\nt=$(sed 's/.*) //' /proc/$p/stat | awk '{print $20}')\nb=$(cat /proc/sys/kernel/random/boot_id)\n";
+    static final String CONTEXT_SCRIPT=GAME_CONTEXT+"printf '%s\\t%s\\t%s\\n' \"$p\" \"$t\" \"$b\"\n";
     static final class Reply {
         final int exit;final String output;final boolean started,complete;
         Reply(int exit,String output,boolean started,boolean complete){this.exit=exit;this.output=output;this.started=started;this.complete=complete;}
@@ -25,8 +29,9 @@ final class LensOperations {
     LensOperations(Context context){this.context=context.getApplicationContext();}
     PackageInfo gameInfo()throws Exception{return context.getPackageManager().getPackageInfo("com.nianticlabs.pikmin",0);}
     String availability(){
+        String conflict=controlCenterBlock(context);
+        if(conflict!=null)return conflict;
         try{
-            if(installed("dev.ody.pikmincontrol")||installed("dev.ody.pikmincontrol.mumu"))return "此環境已有控制中心，為避免雙重掛接，保留原顯示。";
             PackageInfo game=gameInfo();
             return Compatibility.blockReason(Build.VERSION.SDK_INT,Build.SUPPORTED_ABIS[0],game.versionName,game.getLongVersionCode());
         }catch(Exception e){return "尚未找到遊戲，請先安裝並由你本人完成登入。";}
@@ -48,14 +53,16 @@ final class LensOperations {
         String version=null;long code=0;
         try{
             PackageInfo game=gameInfo();version=game.versionName;code=game.getLongVersionCode();
-            if(installed("dev.ody.pikmincontrol")||installed("dev.ody.pikmincontrol.mumu"))
-                return new Result(null,version,code,"此環境已有控制中心，為避免雙重掛接，保留原顯示。");
+            String conflict=controlCenterBlock(context);
+            if(conflict!=null)return new Result(null,version,code,conflict);
             if(action==LensStatus.Action.ENABLE){
                 String blocked=Compatibility.blockReason(Build.VERSION.SDK_INT,Build.SUPPORTED_ABIS[0],version,code);
                 if(blocked!=null)return new Result(null,version,code,blocked);
                 if(consent==null||!consent.same(readContext()))throw new IOException("session changed");
                 if(foreground==null||!foreground.showGame())throw new IOException("foreground unavailable");
                 Thread.sleep(2000);
+                conflict=controlCenterBlock(context);
+                if(conflict!=null)return new Result(null,version,code,conflict);
             }
             return new Result(perform(action,consent,pending),version,code,null);
         }catch(Exception e){return new Result(new Reply(-1,"未完成："+e.getClass().getSimpleName()+"\n",false,false),version,code,null);}
@@ -96,7 +103,20 @@ final class LensOperations {
             if(interrupted)Thread.currentThread().interrupt();
         }
     }
-    private boolean installed(String name){try{context.getPackageManager().getPackageInfo(name,0);return true;}catch(Exception e){return false;}}
+    static String controlCenterBlock(Context context){
+        try{
+            PackageManager packages=context.getPackageManager();
+            if(installed(packages,"dev.ody.pikmincontrol")||installed(packages,"dev.ody.pikmincontrol.mumu"))
+                return FirstUseCheck.CONTROL_CENTER_CONFLICT;
+            return null;
+        }catch(RuntimeException unavailable){
+            return "目前無法核對控制中心的安裝狀態。請到診斷頁重新檢查環境。";
+        }
+    }
+    private static boolean installed(PackageManager packages,String name){
+        try{packages.getPackageInfo(name,0);return true;}
+        catch(PackageManager.NameNotFoundException absent){return false;}
+    }
     Reply displayGroup(int group,Boolean enabled)throws Exception{
         if(group<0||group>3)throw new IllegalArgumentException("group");
         return displayCommand("--display-group "+group+" "+(enabled==null?"read":enabled?"on":"off"),null);
@@ -120,13 +140,28 @@ final class LensOperations {
         if(current!=null)script+="p=$(pidof com.nianticlabs.pikmin || true); case \"$p\" in ''|*[!0-9]*) exit 3;; esac\nt=$(sed 's/.*) //' /proc/$p/stat | awk '{print $20}')\nb=$(cat /proc/sys/kernel/random/boot_id)\n"+current.shellGuard()+"printf 'LENS_SESSION\\t%s\\t%s\\t%s\\n' \"$p\" \"$t\" \"$b\"\n";
         return shell(script+"exec "+loader+" "+arguments+"\n",false,null);
     }
-    boolean gameForeground()throws Exception{
-        Reply r=shell("p=$(pidof com.nianticlabs.pikmin || true); case \"$p\" in ''|*[!0-9]*) exit 3;; esac\ngrep -q '/libil2cpp.so' /proc/$p/maps || exit 3\ndumpsys activity activities | grep -E 'topResumedActivity=|^[[:space:]]*(mResumedActivity|ResumedActivity):'\n",true,null);
-        if(r.exit!=0||!r.complete)return false;int count=0;
-        for(String line:r.output.split("\n"))if(!line.trim().isEmpty()){
-            if(!line.contains(" u0 com.nianticlabs.pikmin/"))return false;count++;
+    GameReadiness gameReadiness(LensContext current)throws Exception{
+        PackageInfo game=gameInfo();
+        String script=GAME_CONTEXT+current.shellGuard();
+        if(Compatibility.usesApi32StartupWait(Build.VERSION.SDK_INT,Build.SUPPORTED_ABIS[0],game.versionName,game.getLongVersionCode())){
+            // The splash is already foreground and can have libil2cpp mapped. This
+            // pair failed a cold load but returned normally after startup.
+            script+="hz=$(getconf CLK_TCK) || exit 7\n"
+                +"awk -v start=\"$t\" -v hz=\"$hz\" -v delay="+API32_STARTUP_SECONDS+" 'NR==1 {"
+                +"if (hz !~ /^[1-9][0-9]*$/ || $1 !~ /^[0-9]+[.][0-9]+$/ || $1<start/hz) exit 7; "
+                +"exit (($1-start/hz)<delay ? 8 : 0)} END {if (NR==0) exit 7}' /proc/uptime || exit $?\n";
         }
-        return count>0&&count<=2;
+        script+="grep -q '/libil2cpp.so' /proc/$p/maps || exit 3\n"
+            +"dumpsys activity activities | grep -E 'topResumedActivity=|^[[:space:]]*(mResumedActivity|ResumedActivity):'\n";
+        Reply r=shell(script,true,null);
+        if(!r.complete||r.exit==7)throw new IOException("game startup readiness unavailable");
+        if(r.exit==8)return GameReadiness.STARTING;
+        if(r.exit!=0)return GameReadiness.NOT_FOREGROUND;
+        int count=0;
+        for(String line:r.output.split("\n"))if(!line.trim().isEmpty()){
+            if(!line.contains(" u0 com.nianticlabs.pikmin/"))return GameReadiness.NOT_FOREGROUND;count++;
+        }
+        return count>0&&count<=2?GameReadiness.READY:GameReadiness.NOT_FOREGROUND;
     }
     private String hashAsset(String name)throws Exception{
         MessageDigest digest=MessageDigest.getInstance("SHA-256");

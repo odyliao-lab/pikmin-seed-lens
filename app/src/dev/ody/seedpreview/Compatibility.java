@@ -27,6 +27,9 @@ public final class Compatibility {
         long expected=extendedVersionCode(version);
         return expected!=0&&expected==code;
     }
+    static boolean usesApi32StartupWait(int api,String abi,String version,long code){
+        return api==32&&"x86_64".equals(abi)&&"158.1".equals(version)&&extendedProfile(version,code);
+    }
     static boolean extendedProfile(String version,String code){
         long expected=extendedVersionCode(version);
         return expected!=0&&Long.toString(expected).equals(code);
