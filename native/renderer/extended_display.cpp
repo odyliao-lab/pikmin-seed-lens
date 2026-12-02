@@ -57,6 +57,7 @@ std::atomic<IndexedUpdate> original_inventory{},original_expedition{};
 std::atomic<Unary> original_canvas{};
 std::atomic<bool> started{},wanted{},hooks_ready{},rendered_enabled{};
 const DisplayGameProfile *display_game{};
+seed_preview::ExpeditionDetailFields detail_fields{};
 std::atomic<bool> collection_wanted{},collection_rendered{};
 std::atomic<const char*> collection_phase{"waiting-cards"};
 std::atomic<bool> stock_wanted{},stock_rendered{};
@@ -200,7 +201,7 @@ bool metadata() {
         &&field_is(text_class,"originalText",0x108)&&field_is(text_class,"autoSize",0x148)
         &&field_is(text_class,"autoSizeRange",0x14c)
         &&field_is(expedition_class,"spawnName",0x70)&&field_is(expedition_class,"currentTask",0xd8)
-        &&field_is(detail_class,"titleText",0x28)&&field_is(detail_class,"<Expedition>k__BackingField",0x1c0)
+        &&field_is(detail_class,"titleText",0x28)&&field_is(detail_class,"<Expedition>k__BackingField",detail_fields.expedition)
         &&field_is(expedition_data_class,"pikminVariationCatalog",0x58)
         &&field_is(variation_class,"treasureNameProvider",0x28)
         &&field_is(seed_class,"pikmin_",0x68)&&field_is(seed_class,"seedType_",0x18)
@@ -305,7 +306,7 @@ Binding binding(void *card) {
     } else if(is(card,expedition_class)||is(card,detail_class)) {
         const bool list=is(card,expedition_class);
         b.title=read<void*>(card,list?0x70:0x28);
-        auto data=card==updating_card?updating_data:read<void*>(card,list?0xd8:0x1c0);
+        auto data=card==updating_card?updating_data:read<void*>(card,list?0xd8:detail_fields.expedition);
         if(is(data,expedition_data_class)) {
             b.expedition_data=data;
             seed=call(seed_getter,data);b.id=string_value(call(key_getter,data));
@@ -473,7 +474,8 @@ void apply(Record &r,const Binding &b,const std::u16string &source,void *method,
             const bool multiline=display.find(u'\n')!=std::u16string::npos;
             const bool fixed=b.expedition_footer||multiline;
             int display_size=std::min((b.nectar||b.adult||b.expedition_footer)?14:20,r.font.size);
-            if(multiline&&b.type&&b.seed_type>0&&!b.planted_detail&&!b.adult&&std::string_view(display_game->version)=="158.0")
+            const std::string_view version=display_game->version;
+            if(multiline&&b.type&&b.seed_type>0&&!b.planted_detail&&!b.adult&&(version=="158.0"||version=="159.0"))
                 display_size=seed_summary_font_size(display,r.font.size);
             write_ui(b.title,0x148,!fixed);
             write_ui(b.title,0x14c,fixed?display_size:minimum_font_size(r.font.size));
@@ -770,10 +772,12 @@ void worker(std::string directory,const seed_preview::GameProfile *game) {
 } // namespace
 void start(const char *directory,const seed_preview::GameProfile& game) {
     const auto* display=display_profile_for_version(game.version);
-    if(!directory||!display||started.exchange(true))return;
+    const auto fields=seed_preview::expedition_detail_fields(game.layout);
+    if(!directory||!display||!fields.expedition||!fields.focused||started.exchange(true))return;
     struct stat st{};
     if(getuid()/100000!=0||lstat(directory,&st)||!S_ISDIR(st.st_mode)||st.st_uid!=getuid())return;
     display_game=display;
+    detail_fields=fields;
     context_reader.store(standalone_context::read_context);
     std::thread(worker,std::string(directory),&game).detach();
 }

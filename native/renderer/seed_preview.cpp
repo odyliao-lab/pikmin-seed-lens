@@ -309,11 +309,12 @@ void worker(std::string directory) {
     bool valid=lib&&xdl_info(lib,XDL_DI_DLINFO,&info)==0&&info.dli_fbase&&info.dli_fname
         &&static_cast<Elf64_Ehdr*>(info.dli_fbase)->e_machine==EM_AARCH64;
     const auto* profile=valid?verified_game_profile(info.dli_fname):nullptr;
-    valid=valid&&profile&&profile->layout==1;
+    valid=valid&&profile&&expedition_detail_fields(profile->layout).expedition;
     if(valid&&seed_extended::display_profile_for_version(profile->version)){
         seed_extended::start(directory.c_str(),*profile);
         return;
     }
+    valid=valid&&profile->layout==1;
     auto base=static_cast<unsigned char*>(info.dli_fbase);
     if(valid){
         for(const auto* entry:{&profile->inventory,&profile->text,&profile->canvas,&profile->expedition,&profile->detail})

@@ -7,13 +7,20 @@ namespace seed_preview {
 struct HookProfile {uint64_t rva;std::array<uint32_t,6> prefix;};
 struct GameProfile {
     const char* version;uint64_t versionCode,elfSize;const char* elfSha;
-    // Reviewed versions share the checked runtime layout. A future
-    // layout change needs a separate implementation, not just another RVA row.
+    // Layout 2 moves the expedition detail fields used by the renderer.
     unsigned layout;
     HookProfile inventory,text,canvas,expedition,detail;
 };
 struct GameVersion {const char* name{};uint64_t code{};};
 struct GameAlias {GameVersion package;const char* rendererVersion;};
+struct ExpeditionDetailFields {uint16_t expedition,focused;};
+inline constexpr ExpeditionDetailFields expedition_detail_fields(unsigned layout){
+    switch(layout){
+        case 1:return {0x1c0,0x1c8};
+        case 2:return {0x1e0,0x1e8};
+        default:return {};
+    }
+}
 inline constexpr GameProfile game_profiles[]{
     {"156.0",1792142832,256261664,"b1a9781e8e7ddbdf984f6e3e90c7f753dd3ac149881fc9c14a46892eda6f6b5d",1,
      {0x669c4a4,{0xa9ba7bfd,0xa9016ffc,0xa90267fa,0xa9035ff8,0xa90457f6,0xa9054ff4}},
@@ -39,6 +46,12 @@ inline constexpr GameProfile game_profiles[]{
      {0xede5ce4,{0xa9ba7bfd,0xa9016ffc,0xa90267fa,0xa9035ff8,0xa90457f6,0xa9054ff4}},
      {0x65f6854,{0xd10103ff,0xa9015ffe,0xa90257f6,0xa9034ff4,0xf004e176,0xaa0203f5}},
      {0x66037f0,{0xd102c3ff,0x6d0423e9,0xf9002bfe,0xa9066ffc,0xa90767fa,0xa9085ff8}}},
+    {"159.0",1795997729,270963152,"6fb7fc21dce450b3f273bc51bfc5ae2d79b5b257a349381a5bc31d3b319bae26",2,
+     {0x6f90aec,{0xa9ba7bfd,0xa9016ffc,0xa90267fa,0xa9035ff8,0xa90457f6,0xa9054ff4}},
+     {0x77e39d4,{0xf81a0ffd,0xa9016ffe,0xa90267fa,0xa9035ff8,0xa90457f6,0xa9054ff4}},
+     {0xee39b24,{0xa9ba7bfd,0xa9016ffc,0xa90267fa,0xa9035ff8,0xa90457f6,0xa9054ff4}},
+     {0x6652500,{0xd10103ff,0xa9015ffe,0xa90257f6,0xa9034ff4,0x9004e176,0xaa0203f5}},
+     {0x665fc00,{0xd102c3ff,0x6d0423e9,0xf9002bfe,0xa9066ffc,0xa90767fa,0xa9085ff8}}},
 };
 // These exact package tuples share the reviewed ELF and metadata of a renderer.
 inline constexpr GameAlias game_aliases[]{

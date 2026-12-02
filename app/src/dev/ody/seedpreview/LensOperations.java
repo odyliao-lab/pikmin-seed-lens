@@ -46,7 +46,7 @@ final class LensOperations {
     }
     String extensionAvailability(){
         String blocked=availability();if(blocked!=null)return blocked;
-        try{PackageInfo game=gameInfo();return Compatibility.extendedProfile(game.versionName,game.getLongVersionCode())?null:"四組資訊需要精確配對的遊戲 157.0、158.0 或 158.1。";}
+        try{PackageInfo game=gameInfo();return Compatibility.extendedProfile(game.versionName,game.getLongVersionCode())?null:"四組資訊需要精確配對的遊戲 157.0、158.0、158.1 或 159.0。";}
         catch(Exception e){return "尚未找到遊戲。";}
     }
     Result execute(LensStatus.Action action,LensContext consent,Foreground foreground,Runnable pending){
@@ -144,8 +144,8 @@ final class LensOperations {
         PackageInfo game=gameInfo();
         String script=GAME_CONTEXT+current.shellGuard();
         if(Compatibility.usesApi32StartupWait(Build.VERSION.SDK_INT,Build.SUPPORTED_ABIS[0],game.versionName,game.getLongVersionCode())){
-            // The splash is already foreground and can have libil2cpp mapped. This
-            // pair failed a cold load but returned normally after startup.
+            // On API32 the splash can be foreground with libil2cpp mapped.
+            // Preserve the verified cold-start delay for 158.1 and its successor.
             script+="hz=$(getconf CLK_TCK) || exit 7\n"
                 +"awk -v start=\"$t\" -v hz=\"$hz\" -v delay="+API32_STARTUP_SECONDS+" 'NR==1 {"
                 +"if (hz !~ /^[1-9][0-9]*$/ || $1 !~ /^[0-9]+[.][0-9]+$/ || $1<start/hz) exit 7; "

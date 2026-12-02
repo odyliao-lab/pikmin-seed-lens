@@ -30,6 +30,12 @@
 
 兩版 APK 內的 ARM64 `libil2cpp.so` 及 `global-metadata.dat` 分別逐位元相同。158.1 共用經複核的 158.0 渲染設定。載入前依套件管理員核對 158.1／1795053102 及完整 ELF，程序內再次核對同一版號與代碼才載入渲染器。入口指令、metadata、同程序及同 APK build 回報的守門條件仍須全數符合。
 
+## 159.0 獨立顯示設定（0.20.0／code65）
+
+MuMu Android 12 與 Android 15 的 Google Play 原簽章 APK 完全相符。159.0／1795997729 使用獨立 ELF、入口前綴與 metadata。ARM64 ELF 為 270963152 bytes，SHA-256 為 `6fb7fc21dce450b3f273bc51bfc5ae2d79b5b257a349381a5bc31d3b319bae26`。metadata 的 SHA-256 為 `aab3cb570481a5b347d9098c29917b2009812d5ca890ca792ba49b6c02993c67`。
+
+探險詳情的目前探險與焦點欄位在 159.0 移至 `0x1e0` 與 `0x1e8`，標題與庫存守門欄位維持原位。擴充渲染器和 GPS 共用依遊戲設定選定的欄位，讀取前仍以執行時 metadata 核對。MuMu API32 在 159.0 沿用 90 秒的冷啟動等待。
+
 ## 兩個獨立相容層
 
 - 平台層：Android API、ABI、Root mount view與載入後端。ARM64與NativeBridge不同，
@@ -73,11 +79,11 @@ OFF不必取得新版本的載入資格；不能以新程序替舊UNKNOWN載入�
 
 ```powershell
 python -m unittest discover -s research -p test_profile_evidence.py
-python research/check_profile_sources.py --game1560 <private-1560-folder> --game1561 <private-1561-folder> --game1570 <private-1570-folder> --game1580 <private-1580-folder> --game1581-apks <private-1581-apk-folder> --output <new-private-report.json>
+python research/check_profile_sources.py --game1560 <private-1560-folder> --game1561 <private-1561-folder> --game1570 <private-1570-folder> --game1580 <private-1580-folder> --game1581-apks <private-1581-apk-folder> --game1590 <private-1590-folder> --output <new-private-report.json>
 ```
 
 輸出必須是新檔，拒絕覆寫；工具不連裝置、不改來源、不自動核准設定檔。
-Python測試16項含錯架構、非可執行segment、BSS／越界／重疊映射、錯誤overload、重複簽名及完整profile陣列／精確code拒絕。2026-11-09三版實際來源重驗為3 ELF／15完整hook／3 veneer／14類別相同布局／39個破壞負例；不是裝置驗收。
+Python 測試涵蓋錯架構、非可執行區段、BSS／越界／重疊映射、錯誤多載、重複簽名、精確版碼及探險詳情布局。159.0 的五組來源重驗核對 43 個完整入口、5 個文字入口轉接、13 個共用類別、2 個探險詳情布局及 3 組庫存布局，拒絕 117 個破壞案例。裝置結果另外記於[驗證紀錄](VALIDATION.md)。
 新增版本仍需審查整組metadata欄位與runtime guards，再在經授權的隔離裝置完成主畫面、
 花苗頁、未領回探險、長字縮小、OFF還原、捲動重用、正常重開遊戲及掃描恢復驗收。
 不可為第二版驗收直接降版正式掃描中的Libra／Virgo；另建instance／帳號要先取得授權。
