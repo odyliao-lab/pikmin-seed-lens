@@ -113,6 +113,10 @@ final class LensOperations {
             return "目前無法核對控制中心的安裝狀態。請到診斷頁重新檢查環境。";
         }
     }
+    static ActivationCheck activationBlock(String reason){
+        return FirstUseCheck.CONTROL_CENTER_CONFLICT.equals(reason)
+                ?ActivationCheck.CHECK_CONTROL_CENTER:ActivationCheck.CHECK_ENVIRONMENT;
+    }
     private static boolean installed(PackageManager packages,String name){
         try{packages.getPackageInfo(name,0);return true;}
         catch(PackageManager.NameNotFoundException absent){return false;}

@@ -34,6 +34,8 @@ class ReceiverTest(unittest.TestCase):
         data = receiver.validate(FIXTURE if FIXTURE is not None else raw(sample()))
         self.assertEqual(set(data['facts']), receiver.FACTS)
         self.assertEqual(data['report_id'], '11111111-1111-4111-8111-111111111111')
+        if FIXTURE is not None:
+            self.assertIn('CHECK_ROOT_OR_SESSION', data['events'])
 
     def test_no_private_or_unexpected_fields(self):
         for value in ['private@example.invalid', 'Bearer SECRET', '/data/user/0/player', '192.168.1.4']:

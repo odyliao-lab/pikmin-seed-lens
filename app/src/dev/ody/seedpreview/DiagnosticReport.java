@@ -7,7 +7,8 @@ final class DiagnosticReport {
  static final String SIGNER="9080c5d8c9a138a3a8eb42ec65755cf2abd64b881a7bf398feabe3547b934a7e";
  static final String[] KEYS={"app_version","app_code","app_signer","android_api","android_release","abi","manufacturer","game_version","game_code","root","bridge","selinux","native_files","last_phase","last_exit"};
  static final String[] ISSUES={"app_wont_open","root_problem","cannot_enable","text_unchanged","restore_problem","other"};
- static final String[] EVENTS={"ENABLE_BEGIN","ENABLE_ON","ENABLE_WAITING","ENABLE_REFUSED","ENABLE_UNKNOWN","ENABLE_UNCERTAIN","ENABLE_RESTART_REQUIRED","ENABLE_UNSUPPORTED","ENABLE_UNVERIFIED","ENABLE_OFF","GROUP_SAVED","ALL_OFF_BEGIN","ALL_OFF_SAVED","ALL_OFF_FAILED","LOADER_EXIT_0","LOADER_EXIT_1","LOADER_EXIT_2","LOADER_EXIT_3","LOADER_EXIT_4","LOADER_EXIT_6","LOADER_EXIT_22","LOADER_EXIT_23","LOADER_EXIT_24","LOADER_EXIT_25","LOADER_EXIT_26","LOADER_EXIT_27","LOADER_EXIT_28","LOADER_EXIT_42","LOADER_EXIT_43","LOADER_QUERY_FAILED"};
+ static final String[] EVENTS={"ENABLE_BEGIN","ENABLE_ON","ENABLE_WAITING","ENABLE_REFUSED","ENABLE_UNKNOWN","ENABLE_UNCERTAIN","ENABLE_RESTART_REQUIRED","ENABLE_UNSUPPORTED","ENABLE_UNVERIFIED","ENABLE_OFF","GROUP_SAVED","ALL_OFF_BEGIN","ALL_OFF_SAVED","ALL_OFF_FAILED","LOADER_EXIT_0","LOADER_EXIT_1","LOADER_EXIT_2","LOADER_EXIT_3","LOADER_EXIT_4","LOADER_EXIT_6","LOADER_EXIT_22","LOADER_EXIT_23","LOADER_EXIT_24","LOADER_EXIT_25","LOADER_EXIT_26","LOADER_EXIT_27","LOADER_EXIT_28","LOADER_EXIT_42","LOADER_EXIT_43","LOADER_QUERY_FAILED",
+    "CHECK_FEATURES_OFF","CHECK_CONFIRMATION","CHECK_CONTROL_CENTER","CHECK_ENVIRONMENT","CHECK_SETTINGS_SYNC","CHECK_WATCHER_START","CHECK_ROOT_OR_SESSION","CHECK_WAIT_GAME","CHECK_WAIT_STARTUP","CHECK_WAIT_FOREGROUND","CHECK_RESTART","CHECK_UPDATE_BUSY"};
  static boolean oneOf(String value,String... options){for(String option:options)if(option.equals(value))return true;return false;}
  static boolean valid(String key,String value){
   if(value==null||value.length()>80)return false;if(value.equals("unknown"))return true;
@@ -31,7 +32,7 @@ final class DiagnosticReport {
  }
  static Map<String,String> emptyFacts(){Map<String,String> facts=new LinkedHashMap<>();for(String key:KEYS)facts.put(key,"unknown");facts.put("root","not_checked");return facts;}
  static String quoted(String value){return "\""+value+"\"";} // All values first pass the closed alphabet above.
- final String id,json;
+ final String id,json,activationSummary;
  DiagnosticReport(Map<String,String> facts,List<String> events,String issue){this(UUID.randomUUID().toString(),facts,events,issue);}
  DiagnosticReport(String id,Map<String,String> facts,List<String> events,String issue){
   if(!id.matches("[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}")||!oneOf(issue,ISSUES)||facts.size()!=KEYS.length||events.size()>16)throw new IllegalArgumentException("invalid report");
@@ -39,5 +40,6 @@ final class DiagnosticReport {
   for(int i=0;i<KEYS.length;i++){String key=KEYS[i],value=facts.get(key);if(!valid(key,value))throw new IllegalArgumentException("invalid fact");out.append("    ").append(quoted(key)).append(':').append(quoted(value)).append(i+1==KEYS.length?"\n":",\n");}
   out.append("  },\n  \"events\":[");for(int i=0;i<events.size();i++){if(!oneOf(events.get(i),EVENTS))throw new IllegalArgumentException("invalid event");if(i>0)out.append(',');out.append(quoted(events.get(i)));}out.append("]\n}\n");
   this.id=id;json=out.toString();if(json.getBytes(StandardCharsets.UTF_8).length>MAX_BYTES)throw new IllegalArgumentException("oversized report");
+  activationSummary=ActivationCheck.summary(events);
  }
 }

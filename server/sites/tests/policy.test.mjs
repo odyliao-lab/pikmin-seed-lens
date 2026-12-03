@@ -18,6 +18,11 @@ test('closed report contract preserves unknown and rejects email inside diagnost
  bad=report();bad.facts.account='private';assert.throws(()=>validate(bad));bad=report();bad.facts.root='absent';assert.throws(()=>validate(bad));
  bad=report();bad.schema=true;assert.throws(()=>validate(bad));bad=report();bad.events=['arbitrary text'];assert.throws(()=>validate(bad));
 });
+test('activation checks are accepted alongside legacy events on the same report format',()=>{
+ const current=report();current.events=['GROUP_SAVED','CHECK_CONFIRMATION','CHECK_WAIT_STARTUP','CHECK_ROOT_OR_SESSION','ENABLE_UNVERIFIED'];
+ assert.deepEqual(validate(current),current);
+ current.events.push('CHECK_24.123,121.456');assert.throws(()=>validate(current));
+});
 test('optional email supports omission and rejects injection and malformed values',()=>{
  for(const v of [undefined,'','  '])assert.equal(contact(v),'');
  assert.equal(contact(' user+fix@example.invalid '),'user+fix@example.invalid');

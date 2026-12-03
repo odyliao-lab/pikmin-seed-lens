@@ -10,6 +10,16 @@ public final class DiagnosticPolicyTest {
  public static void main(String[] args)throws Exception{
   Map<String,String> f=sample();DiagnosticReport report=new DiagnosticReport("11111111-1111-4111-8111-111111111111",f,Arrays.asList("ENABLE_BEGIN","ENABLE_ON"),"cannot_enable");
   check(!report.json.contains("account"));check(report.json.contains("\"root\":\"granted\""));
+  List<String> stages=new ArrayList<>();
+  for(ActivationCheck stage:ActivationCheck.values())stages.add(stage.name());
+  stages.add("GROUP_SAVED");
+  DiagnosticReport activationReport=new DiagnosticReport(report.id,f,stages,"cannot_enable");
+  check(activationReport.activationSummary.equals(ActivationCheck.CHECK_UPDATE_BUSY.message));
+  check(ActivationCheck.latest(Arrays.asList("CHECK_WAIT_GAME","GROUP_SAVED")).equals("CHECK_WAIT_GAME"));
+  check(ActivationCheck.summary(Arrays.asList("CHECK_WAIT_STARTUP","ENABLE_UNKNOWN","LOADER_EXIT_42")).equals(ActivationCheck.CHECK_RESTART.message));
+  check(ActivationCheck.summary(Collections.singletonList("GROUP_SAVED")).contains("尚未記錄"));
+  check(!activationReport.json.contains("activationSummary")&&activationReport.json.contains("\"CHECK_ROOT_OR_SESSION\""));
+  rejected(()->new DiagnosticReport(f,Collections.singletonList("CHECK_42,12"),"cannot_enable"));
   check(!advice(f).contains("未精確配對"));check(!advice(f).contains("Android／API 尚未支援"));
   String success="LENS_DIAG_ROOT\t0\nLENS_DIAG_BRIDGE\tlibnb.so\nLENS_DIAG_SELINUX\tEnforcing\n";
   RootDiagnostic parsed=RootDiagnostic.parse(0,true,success,true);
@@ -63,7 +73,7 @@ public final class DiagnosticPolicyTest {
   for(String body:new String[]{"{}","{\"status\":\"accepted\",\"report_id\":\"wrong\"}","{\"status\":\"accepted\",\"report_id\":\""+report.id+"\",\"extra\":1}","{\"status\":\"rejected\",\"status\":\"accepted\",\"report_id\":\""+report.id+"\"}"})check(!DiagnosticReport.receipt(body,report.id));
   try{DiagnosticUploader.send(report,false);throw new AssertionError("upload without consent");}catch(java.io.IOException expected){check(true);}
   check(!DiagnosticEndpoint.allowed(DiagnosticEndpoint.URL+"?next=evil"));
-  if(args.length>0)Files.write(Paths.get(args[0]),report.json.getBytes(StandardCharsets.UTF_8));
+  if(args.length>0)Files.write(Paths.get(args[0]),activationReport.json.getBytes(StandardCharsets.UTF_8));
   System.out.println("DiagnosticPolicyTest: "+checks+" privacy/advice checks; fixture contains synthetic data only");
  }
 }
