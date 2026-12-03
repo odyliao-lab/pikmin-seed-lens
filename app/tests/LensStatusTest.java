@@ -19,6 +19,9 @@ public final class LensStatusTest {
         expect(LensStatus.Phase.UNVERIFIED,LensStatus.parse(read,0,H+renderer158,true,true,100000,"158.1",1794902053L,S));
         expect(LensStatus.Phase.UNVERIFIED,LensStatus.parse(read,0,H+R,true,true,100000,"158.1",1795053102L,S));
         expect(LensStatus.Phase.UNVERIFIED,LensStatus.parse(read,0,H+renderer158.replace("158.0","158.1"),true,true,100000,"158.1",1795053102L,S));
+        String renderer159=R.replace("157.0","159.0");
+        expect(LensStatus.Phase.ON,LensStatus.parse(read,0,H+renderer159,true,true,100000,"159.0",1795997729L,S));
+        expect(LensStatus.Phase.UNVERIFIED,LensStatus.parse(read,0,H+renderer158,true,true,100000,"159.0",1795997729L,S));
         expect(LensStatus.Phase.WAITING,parse(read,0,H+R.replace("ready","waiting-cards"),true));
         expect(LensStatus.Phase.OFF,parse(read,0,H+R.replace("\t1\t5","\t0\t5"),true));
         expect(LensStatus.Phase.WAITING,parse(on,0,H+ON+R,true));
