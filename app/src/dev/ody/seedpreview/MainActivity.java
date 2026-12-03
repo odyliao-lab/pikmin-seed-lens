@@ -60,6 +60,9 @@ public final class MainActivity extends Activity implements LensController.Obser
             toggle.setOnCheckedChangeListener((button,on)->{if(suppress)return;if(selected==4)controller.setGps(on);else controller.setGroup(selected,on);if(on&&!controller.armed()&&Boolean.TRUE.equals(selected==4?controller.gpsOn:controller.groupOn[selected]))consent(()->{});});
         }
         message=style.text("",12,style.muted,false);message.setPadding(style.dp(4),0,style.dp(4),0);message.setOnClickListener(v->{if(controller.anyGroup()&&!controller.armed())consent(()->{});else controller.refreshGroups();});style.add(page,message,0);
+        Button check=action("檢查啟用狀態",false);
+        check.setOnClickListener(v->startActivity(new Intent(this,DiagnosticsActivity.class)));
+        style.add(page,check,8);
         LinearLayout footer=style.column();footer.setPadding(style.dp(16),style.dp(8),style.dp(16),style.dp(6));root.addView(footer,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout actions=new LinearLayout(this);
         Button off=action("關閉全部",false);closeAll=off;off.setOnClickListener(v->controller.allOff());LinearLayout.LayoutParams offSize=new LinearLayout.LayoutParams(0,-2,1);offSize.rightMargin=style.dp(8);actions.addView(off,offSize);

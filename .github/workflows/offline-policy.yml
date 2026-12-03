@@ -29,7 +29,7 @@ jobs:
           sudo "$RUNNER_TEMP/settings-test"
       - name: Check group report parsing
         run: |
-          javac -encoding UTF-8 -d "$RUNNER_TEMP/java" app/src/dev/ody/seedpreview/{Compatibility,GameSession,LensContext,LensStatus,DisplayGroups,GpsCopy,DisplayOverview}.java app/tests/{LensStatusTest,DisplayGroupsTest,GpsCopyTest,DisplayOverviewTest}.java
+          javac -encoding UTF-8 -d "$RUNNER_TEMP/java" app/src/dev/ody/seedpreview/{ActivationCheck,Compatibility,GameSession,LensContext,LensStatus,DisplayGroups,GpsCopy,DisplayOverview}.java app/tests/{LensStatusTest,DisplayGroupsTest,GpsCopyTest,DisplayOverviewTest}.java
           java -cp "$RUNNER_TEMP/java" dev.ody.seedpreview.LensStatusTest
           java -cp "$RUNNER_TEMP/java" dev.ody.seedpreview.GpsCopyTest
           java -cp "$RUNNER_TEMP/java" dev.ody.seedpreview.DisplayGroupsTest

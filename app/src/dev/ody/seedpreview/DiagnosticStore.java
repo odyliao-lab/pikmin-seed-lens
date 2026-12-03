@@ -12,8 +12,15 @@ final class DiagnosticStore {
  }
  static synchronized void record(Context c,String event){
   if(!DiagnosticReport.oneOf(event,DiagnosticReport.EVENTS))return;
+  append(c,events(c),event);
+ }
+ static synchronized void recordActivation(Context c,ActivationCheck check){
+  List<String> list=events(c);
+  if(!check.name().equals(ActivationCheck.latest(list)))append(c,list,check.name());
+ }
+ private static void append(Context c,List<String> list,String event){
   AtomicFile f=file(c);FileOutputStream out=null;
-  try{List<String> list=events(c);list.add(event);while(list.size()>16)list.remove(0);out=f.startWrite();for(String s:list)out.write((s+"\n").getBytes(StandardCharsets.US_ASCII));f.finishWrite(out);}catch(Exception ignored){if(out!=null)f.failWrite(out);}
+  try{list.add(event);while(list.size()>16)list.remove(0);out=f.startWrite();for(String s:list)out.write((s+"\n").getBytes(StandardCharsets.US_ASCII));f.finishWrite(out);}catch(Exception ignored){if(out!=null)f.failWrite(out);}
  }
  static String lastPhase(Context c){List<String> events=events(c);for(int i=events.size()-1;i>=0;i--){String s=events.get(i);if(s.startsWith("ENABLE_")&&!s.equals("ENABLE_BEGIN"))return s.substring(7);}return "unknown";}
 }

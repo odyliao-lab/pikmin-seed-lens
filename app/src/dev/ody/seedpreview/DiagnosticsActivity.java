@@ -14,8 +14,9 @@ import java.util.*;
 import java.util.concurrent.*;
 /** A separate lightweight process also reachable from the launcher long-press shortcut. */
 public final class DiagnosticsActivity extends Activity {
- ForestStyle style;LinearLayout results;TextView notice;Button basic,root,preview,retry;
+ ForestStyle style;LinearLayout results;TextView notice,activation;Button basic,root,preview,retry;
  Map<String,String> facts;boolean busy,namespaceMismatch;String exportJson,controlCenterBlock;
+ RootDiagnostic rootResult=RootDiagnostic.failure("not_checked");
  final ExecutorService worker=Executors.newSingleThreadExecutor();final Handler handler=new Handler(Looper.getMainLooper());
  final Runnable updatePoll=new Runnable(){public void run(){if(updates!=null)try{updates.render();}catch(RuntimeException ignored){}handler.postDelayed(this,1000);}};
  LensUpdateCard updates;
@@ -32,6 +33,7 @@ public final class DiagnosticsActivity extends Activity {
   LensTabs.add(this,style,page,true);style.add(page,style.text("自我診斷",24,style.ink,true),12);
   style.add(page,style.text("先檢查基本條件。診斷不啟用遊戲功能、不修改系統。",14,style.muted,false),12);
   notice=style.text("讀取環境中…",14,style.muted,false);notice.setTextIsSelectable(true);style.add(page,notice,12);
+  activation=style.text("",14,style.ink,false);style.add(page,activation,10);
   retry=style.button("重試此份回報",false);retry.setVisibility(View.GONE);style.add(page,retry,8);
   basic=style.button("重新檢查環境",false);basic.setOnClickListener(v->scan(false));style.add(page,basic,8);
   root=style.button("檢查 Root",true);root.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("檢查 Root")
@@ -50,15 +52,17 @@ public final class DiagnosticsActivity extends Activity {
  @Override protected void onSaveInstanceState(Bundle b){if(exportJson!=null)b.putString("export-json",exportJson);super.onSaveInstanceState(b);}
  void scan(boolean checkRoot){
   if(busy)return;busy=true;buttons();notice.setText(checkRoot?"等待 Root 授權，最多 20 秒…":"正在檢查版本與 App 內建檔案…");
+  final RootDiagnostic previousRoot=rootResult;
   worker.execute(()->{Map<String,String> found=DiagnosticCollector.basic(this);
    String conflict=LensOperations.controlCenterBlock(this);
-   final RootDiagnostic result=checkRoot?DiagnosticCollector.root():RootDiagnostic.failure("not_checked");
+   final RootDiagnostic result=checkRoot?DiagnosticCollector.root():previousRoot;
    found.put("root",result.root);found.put("bridge",result.bridge);found.put("selinux",result.selinux);
-   final Map<String,String> value=found;runOnUiThread(()->{if(isDestroyed())return;facts=value;namespaceMismatch=result.namespaceMismatch;controlCenterBlock=conflict;busy=false;buttons();render();});});
+   final Map<String,String> value=found;runOnUiThread(()->{if(isDestroyed())return;facts=value;rootResult=result;namespaceMismatch=result.namespaceMismatch;controlCenterBlock=conflict;busy=false;buttons();render();});});
  }
  void buttons(){basic.setEnabled(!busy);root.setEnabled(!busy);preview.setEnabled(!busy&&facts!=null);for(Button b:new Button[]{basic,root,preview})b.setAlpha(b.isEnabled()?1f:0.45f);}
  void render(){
   results.removeAllViews();notice.setText("Android "+facts.get("android_release")+"／API"+facts.get("android_api")+" · "+facts.get("abi")+"\n遊戲 "+facts.get("game_version")+"／"+facts.get("game_code")+"\nRoot："+rootLabel(facts.get("root")));
+  activation.setText("上次啟用檢查\n"+ActivationCheck.summary(DiagnosticStore.events(this)));
   style.add(results,style.text(FirstUseCheck.summary(facts,namespaceMismatch,controlCenterBlock),14,style.ink,false),10);
   for(String text:DiagnosisPolicy.advice(facts,namespaceMismatch)){LinearLayout card=style.card();style.add(card,style.text(text,14,style.ink,false),0);style.add(results,card,10);}
  }
@@ -75,6 +79,7 @@ public final class DiagnosticsActivity extends Activity {
  }
  void showReport(DiagnosticReport report,String previousEmail){
   LinearLayout box=style.column();box.setBackgroundColor(style.paper);box.setPadding(style.dp(18),style.dp(8),style.dp(18),0);
+  style.add(box,style.text("上次啟用檢查\n"+report.activationSummary,14,style.ink,false),8);
   style.add(box,style.text("以下是實際提供的全部資料。本機編號不是送出成功收據。",13,style.muted,false),8);
   TextView body=style.text(report.json,11,style.ink,false);body.setTypeface(Typeface.MONOSPACE);body.setTextIsSelectable(true);ScrollView view=new ScrollView(this);view.addView(body);box.addView(view,new LinearLayout.LayoutParams(-1,style.dp(160)));
   style.add(box,style.text("Email（選填）",13,style.ink,true),8);

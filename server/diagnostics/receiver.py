@@ -23,6 +23,9 @@ ISSUES = {'app_wont_open', 'root_problem', 'cannot_enable', 'text_unchanged', 'r
 EVENTS = {'ENABLE_BEGIN', 'ENABLE_ON', 'ENABLE_WAITING', 'ENABLE_REFUSED', 'ENABLE_UNKNOWN',
           'ENABLE_UNCERTAIN', 'ENABLE_RESTART_REQUIRED', 'ENABLE_UNSUPPORTED', 'ENABLE_UNVERIFIED',
           'ENABLE_OFF', 'GROUP_SAVED', 'ALL_OFF_BEGIN', 'ALL_OFF_SAVED', 'ALL_OFF_FAILED', 'LOADER_QUERY_FAILED'} | {'LOADER_EXIT_'+str(code) for code in (0,1,2,3,4,6,22,23,24,25,26,27,28,42,43)}
+EVENTS |= {'CHECK_FEATURES_OFF', 'CHECK_CONFIRMATION', 'CHECK_CONTROL_CENTER', 'CHECK_ENVIRONMENT',
+           'CHECK_SETTINGS_SYNC', 'CHECK_WATCHER_START', 'CHECK_ROOT_OR_SESSION', 'CHECK_WAIT_GAME',
+           'CHECK_WAIT_STARTUP', 'CHECK_WAIT_FOREGROUND', 'CHECK_RESTART', 'CHECK_UPDATE_BUSY'}
 ENUMS = {
  'abi': {'arm64-v8a', 'x86_64', 'armeabi-v7a', 'x86', 'other'},
  'manufacturer': {'google','samsung','xiaomi','oneplus','oppo','vivo','sony','asus','motorola','huawei','other'},

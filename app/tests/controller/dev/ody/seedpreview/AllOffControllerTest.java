@@ -24,12 +24,16 @@ public final class AllOffControllerTest {
    Prefs p=known();LensController c=make(p);c.operations.fail=true;c.setGroup(0,true);
    check(Boolean.TRUE.equals(c.groupOn[0])&&p.getBoolean(LensController.intentKey(0),false));settle(c);
    check(Boolean.TRUE.equals(c.groupOn[0])&&c.groupReport[0].contains("Root")&&c.operations.enableCalls==0);
+   check(DiagnosticStore.checks.get(c.operations.context)==ActivationCheck.CHECK_SETTINGS_SYNC);
    c.setGps(true);check(Boolean.TRUE.equals(c.gpsOn));settle(c);
    LensController restart=make(p);check(Boolean.TRUE.equals(restart.groupOn[0])&&Boolean.TRUE.equals(restart.gpsOn));
    c.operations.fail=false;c.refreshGroups();settle(c);c.tick();settle(c);
    check(Boolean.TRUE.equals(c.operations.saved[0])&&c.overview().contains("等待遊戲")&&c.operations.enableCalls==0);
+   c.monitor();settle(c);
+   check(DiagnosticStore.checks.get(c.operations.context)==ActivationCheck.CHECK_WAIT_GAME);
    c.operations.contextFail=true;c.monitor();settle(c);c.updateReports(System.currentTimeMillis());
    check(c.groupOn[0]&&c.groupReport[0].contains("Root")&&c.operations.enableCalls==0);
+   check(DiagnosticStore.checks.get(c.operations.context)==ActivationCheck.CHECK_ROOT_OR_SESSION);
    c.operations.contextFail=false;c.monitor();settle(c);check(c.reason.isEmpty()&&c.overview().contains("等待遊戲"));
    // Unsupported Android/game: retain ON, keep effective native OFF, recover when eligible.
    LensController unsupported=make(known());unsupported.operations.unavailable="Android version not qualified";
@@ -72,11 +76,13 @@ public final class AllOffControllerTest {
    Prefs broken=known();LensController storage=make(broken);broken.fail=true;storage.setGps(true);check(!storage.gpsOn&&storage.operations.readCalls==0&&storage.reason.contains("未保存"));
    // Saving ON before first consent does not enable the native member.
    Prefs noConsent=known();noConsent.values.put("display-auto-arm",false);LensController consent=make(noConsent);consent.setGps(true);settle(consent);
+   check(DiagnosticStore.checks.get(consent.operations.context)==ActivationCheck.CHECK_CONFIRMATION);
    check(consent.gpsOn&&!consent.operations.saved[4]&&consent.gpsText.contains("首次"));check(consent.arm());settle(consent);check(consent.operations.saved[4]);
    // Monitor only loads after settings sync and a fresh eligible foreground process.
    consent.operations.game=owner;consent.operations.front=true;consent.operations.allowEnable=true;
    consent.operations.starting=true;consent.monitor();settle(consent);
    check(consent.operations.enableCalls==0&&consent.autoAttempt==null&&consent.reason.contains("等待遊戲啟動"));
+   check(DiagnosticStore.checks.get(consent.operations.context)==ActivationCheck.CHECK_WAIT_STARTUP);
    consent.operations.starting=false;
    consent.monitor();settle(consent);check(consent.operations.enableCalls==1&&consent.autoAttempt.same(owner));
    consent.monitor();settle(consent);check(consent.operations.enableCalls==1);

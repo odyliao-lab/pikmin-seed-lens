@@ -15,6 +15,7 @@ final class LensOperations {
  volatile CountDownLatch settingEntered,settingRelease,reportEntered,reportRelease;
  LensOperations(Context c){context=c;}
  String extensionAvailability(){return unavailable;}
+ static ActivationCheck activationBlock(String reason){return ActivationCheck.CHECK_ENVIRONMENT;}
  String gpsAvailability(){return gpsUnavailable!=null?gpsUnavailable:unavailable;}
  private void waitSetting(){if(settingEntered!=null){settingEntered.countDown();await(settingRelease);}}
  private static void await(CountDownLatch latch){try{if(!latch.await(3,TimeUnit.SECONDS))throw new AssertionError("release timed out");}catch(InterruptedException e){throw new AssertionError(e);}}

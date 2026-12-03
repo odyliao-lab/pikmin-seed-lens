@@ -19,7 +19,7 @@ public final class LensService extends Service {
         c.tick();publish(c.notificationText());handler.postDelayed(this,4000);
     }};
     static void start(Context context){try{context.startForegroundService(new Intent(context,LensService.class));}
-        catch(RuntimeException failure){LensController.get(context).reason="顯示等待服務無法啟動；請回 App 重新核對。";}}
+        catch(RuntimeException failure){LensController.get(context).watcherStartFailed();}}
     @Override public void onCreate(){
         super.onCreate();manager=getSystemService(NotificationManager.class);
         manager.createNotificationChannel(new NotificationChannel("lens-display","遊戲資訊顯示",NotificationManager.IMPORTANCE_LOW));
