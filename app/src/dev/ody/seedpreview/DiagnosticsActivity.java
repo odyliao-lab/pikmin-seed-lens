@@ -62,7 +62,8 @@ public final class DiagnosticsActivity extends Activity {
  void buttons(){basic.setEnabled(!busy);root.setEnabled(!busy);preview.setEnabled(!busy&&facts!=null);for(Button b:new Button[]{basic,root,preview})b.setAlpha(b.isEnabled()?1f:0.45f);}
  void render(){
   results.removeAllViews();notice.setText("Android "+facts.get("android_release")+"／API"+facts.get("android_api")+" · "+facts.get("abi")+"\n遊戲 "+facts.get("game_version")+"／"+facts.get("game_code")+"\nRoot："+rootLabel(facts.get("root")));
-  activation.setText("上次啟用檢查\n"+ActivationCheck.summary(DiagnosticStore.events(this)));
+  WaitDiagnostic wait=DiagnosticStore.waitDiagnostic(this);
+  activation.setText("上次啟用檢查\n"+ActivationCheck.summary(DiagnosticStore.events(this))+(wait==null?"":"\n"+wait.summary()));
   style.add(results,style.text(FirstUseCheck.summary(facts,namespaceMismatch,controlCenterBlock),14,style.ink,false),10);
   for(String text:DiagnosisPolicy.advice(facts,namespaceMismatch)){LinearLayout card=style.card();style.add(card,style.text(text,14,style.ink,false),0);style.add(results,card,10);}
  }
@@ -70,7 +71,7 @@ public final class DiagnosticsActivity extends Activity {
  void chooseIssue(){
   String[] labels={"App 無法開啟／閃退","Root 授權問題","無法啟用功能","遊戲文字沒有變更","關閉後未還原","其他"};
   new AlertDialog.Builder(this).setTitle("遇到什麼問題？").setItems(labels,(d,which)->{
-   try{showReport(new DiagnosticReport(new LinkedHashMap<>(facts),DiagnosticStore.events(this),DiagnosticReport.ISSUES[which]));}
+   try{showReport(new DiagnosticReport(new LinkedHashMap<>(facts),DiagnosticStore.events(this),DiagnosticReport.ISSUES[which],DiagnosticStore.waitDiagnostic(this)));}
    catch(Exception e){notice.setText("報告未通過資料範圍檢查，請重新檢查環境。");}
   }).show();
  }

@@ -28,6 +28,9 @@ public final class DiagnosticPolicyTest {
   check(GameReadiness.classify(0,gameLine+"\n"+gameLine+"\n"+gameLine)==GameReadiness.FOREGROUND_UNAVAILABLE);
   check(GameReadiness.classify(0,"\n")==GameReadiness.FOREGROUND_UNAVAILABLE);
   check(GameReadiness.classify(0,gameLine+"\n"+otherLine)==GameReadiness.NOT_FOREGROUND);
+  check(GameReadiness.classify(0,gameLine+"\ntopResumedActivity=ActivityRecord{fixture u0 com.android.settings/com.nemu.superuser.RequestActivity t9}")==GameReadiness.ROOT_PROMPT);
+  check(GameReadiness.classify(0,"ResumedActivity: ActivityRecord{fixture u0 dev.ody.seedpreview/.MainActivity t9}")==GameReadiness.LENS_FOREGROUND);
+  check(GameReadiness.classify(0,"ResumedActivity: ActivityRecord{fixture u0 com.android.systemui/.Panel t9}")==GameReadiness.SYSTEM_FOREGROUND);
   check(GameReadiness.classify(3,gameLine)==GameReadiness.NO_PROCESS);
   check(GameReadiness.classify(6,gameLine)==GameReadiness.SESSION_CHANGED);
   check(GameReadiness.classify(8,gameLine)==GameReadiness.STARTING);
@@ -35,12 +38,23 @@ public final class DiagnosticPolicyTest {
   check(GameReadiness.classify(10,gameLine)==GameReadiness.QUERY_FAILED);
   check(GameReadiness.classify(11,gameLine)==GameReadiness.FOREGROUND_UNAVAILABLE);
   check(GameReadiness.classify(255,gameLine)==GameReadiness.QUERY_FAILED);
+  GameReadiness.Observation timer=GameReadiness.Observation.fromReply(8,"LENS_STARTUP\t35\n");
+  check(timer.phase==GameReadiness.STARTING&&timer.hint(0).contains("35 秒"));
+  check(timer.hint(7_000_000_000L).contains("28 秒")&&timer.hint(35_000_000_000L).contains("等待已屆滿"));
+  for(String invalid:new String[]{"LENS_STARTUP\t0\n","LENS_STARTUP\t91\n","LENS_STARTUP\t90\nextra",""}) {
+   check(GameReadiness.Observation.fromReply(8,invalid).startupSeconds==-1);
+  }
+  check(GameReadiness.Observation.fromReply(9,"LENS_STARTUP\t35\n").phase==GameReadiness.INITIALIZING);
+  WaitDiagnostic wait=WaitDiagnostic.parse("94\tCHANGED\n");
+  check(wait.seconds==94&&wait.session==WaitDiagnostic.Session.CHANGED&&wait.summary().contains("程序更換"));
+  check(WaitDiagnostic.parse("3601\tUNKNOWN\n")==null&&WaitDiagnostic.parse("123\tPRIVATE_PID\n")==null);
   List<String> readiness=Arrays.asList(GameReadiness.NO_PROCESS.check.name(),GameReadiness.SESSION_CHANGED.check.name(),
     GameReadiness.INITIALIZING.check.name(),GameReadiness.FOREGROUND_UNAVAILABLE.check.name(),
     GameReadiness.NOT_FOREGROUND.check.name(),GameReadiness.QUERY_FAILED.check.name());
-  DiagnosticReport detailed=new DiagnosticReport(report.id,f,readiness,"cannot_enable");
+  DiagnosticReport detailed=new DiagnosticReport(f,readiness,"cannot_enable",wait);
   check(detailed.activationSummary.equals(ActivationCheck.CHECK_GAME_QUERY_FAILED.message));
-  check(detailed.readinessDetails.contains(report.id)&&detailed.readinessDetails.contains(String.join(" → ",readiness)));
+  check(detailed.readinessDetails.contains(detailed.id)&&detailed.readinessDetails.contains(String.join(" → ",readiness)));
+  check(detailed.readinessDetails.contains("約 94 秒")&&!detailed.json.contains("94 秒")&&!detailed.json.contains("CHANGED"));
   for(GameReadiness stage:GameReadiness.values())if(stage.check!=null){
    String local=stage.check.name(), projected=ActivationCheck.uploadEvent(local);
    check(DiagnosticReport.oneOf(projected,DiagnosticReport.EVENTS));
@@ -102,7 +116,7 @@ public final class DiagnosticPolicyTest {
   for(String body:new String[]{"{}","{\"status\":\"accepted\",\"report_id\":\"wrong\"}","{\"status\":\"accepted\",\"report_id\":\""+report.id+"\",\"extra\":1}","{\"status\":\"rejected\",\"status\":\"accepted\",\"report_id\":\""+report.id+"\"}"})check(!DiagnosticReport.receipt(body,report.id));
   try{DiagnosticUploader.send(report,false);throw new AssertionError("upload without consent");}catch(java.io.IOException expected){check(true);}
   check(!DiagnosticEndpoint.allowed(DiagnosticEndpoint.URL+"?next=evil"));
-  if(args.length>0)Files.write(Paths.get(args[0]),detailed.json.getBytes(StandardCharsets.UTF_8));
+  if(args.length>0)Files.write(Paths.get(args[0]),new DiagnosticReport(report.id,f,readiness,"cannot_enable").json.getBytes(StandardCharsets.UTF_8));
   System.out.println("DiagnosticPolicyTest: "+checks+" privacy/advice checks; fixture contains synthetic data only");
  }
 }

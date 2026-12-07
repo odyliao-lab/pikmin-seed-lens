@@ -81,19 +81,30 @@ public final class AllOffControllerTest {
    // Monitor only loads after settings sync and a fresh eligible foreground process.
    consent.operations.game=owner;consent.operations.front=true;consent.operations.allowEnable=true;
    consent.operations.starting=true;consent.monitor();settle(consent);
-   check(consent.operations.enableCalls==0&&consent.autoAttempt==null&&consent.reason.contains("等待遊戲啟動"));
+   check(consent.operations.enableCalls==0&&consent.autoAttempt==null&&consent.notificationText().contains("約剩 35 秒"));
+   check(consent.overview().contains("約剩 35 秒"));
    check(DiagnosticStore.checks.get(consent.operations.context)==ActivationCheck.CHECK_WAIT_STARTUP);
    consent.operations.starting=false;
    for(GameReadiness waiting:new GameReadiness[]{GameReadiness.NO_PROCESS,GameReadiness.SESSION_CHANGED,
-     GameReadiness.INITIALIZING,GameReadiness.FOREGROUND_UNAVAILABLE,GameReadiness.NOT_FOREGROUND,GameReadiness.QUERY_FAILED}){
+     GameReadiness.INITIALIZING,GameReadiness.FOREGROUND_UNAVAILABLE,GameReadiness.NOT_FOREGROUND,
+     GameReadiness.ROOT_PROMPT,GameReadiness.LENS_FOREGROUND,GameReadiness.SYSTEM_FOREGROUND,GameReadiness.QUERY_FAILED}){
     consent.operations.readinessOverride=waiting;consent.monitor();settle(consent);
     check(consent.operations.enableCalls==0&&consent.autoAttempt==null);
     check(DiagnosticStore.checks.get(consent.operations.context)==waiting.check);
    }
+   check(DiagnosticStore.waits.get(consent.operations.context).session==WaitDiagnostic.Session.CHANGED);
+   consent.operations.readinessOverride=GameReadiness.ROOT_PROMPT;consent.monitor();settle(consent);
+   check(consent.notificationText().contains("Root 授權")&&!consent.notificationText().contains("秒"));
    consent.operations.readinessOverride=null;
    consent.monitor();settle(consent);check(consent.operations.enableCalls==1&&consent.autoAttempt.same(owner));
    consent.monitor();settle(consent);check(consent.operations.enableCalls==1);
    consent.barrier=owner;consent.autoAttempt=null;consent.monitor();settle(consent);check(consent.operations.enableCalls==1);
+   consent.allOff();settle(consent);check(!DiagnosticStore.waits.containsKey(consent.operations.context));
+   var verifiedRoot=new java.util.concurrent.atomic.AtomicReference<RootDiagnostic>();
+   consent.rootBeforeLaunch(verifiedRoot::set);
+   long rootDeadline=System.nanoTime()+3_000_000_000L;
+   while(verifiedRoot.get()==null&&System.nanoTime()<rootDeadline){Handler.one();Thread.sleep(2);}
+   check(verifiedRoot.get()!=null&&verifiedRoot.get().root.equals("timeout")&&consent.operations.enableCalls==1);
    // Existing update interlock remains authoritative despite saved ON.
    LensController update=make(known());update.setGps(true);settle(update);update.operations.game=owner;update.operations.front=true;update.operations.allowEnable=true;
    java.io.File dir=update.operations.context.getFilesDir();check(UpdateInterlock.freeze(dir,41));update.monitor();settle(update);check(update.operations.enableCalls==0);check(UpdateInterlock.clear(dir));update.monitor();settle(update);check(update.operations.enableCalls==1);

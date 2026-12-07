@@ -33,8 +33,10 @@ final class DiagnosticReport {
  static Map<String,String> emptyFacts(){Map<String,String> facts=new LinkedHashMap<>();for(String key:KEYS)facts.put(key,"unknown");facts.put("root","not_checked");return facts;}
  static String quoted(String value){return "\""+value+"\"";} // All values first pass the closed alphabet above.
  final String id,json,activationSummary,readinessDetails;
- DiagnosticReport(Map<String,String> facts,List<String> events,String issue){this(UUID.randomUUID().toString(),facts,events,issue);}
- DiagnosticReport(String id,Map<String,String> facts,List<String> events,String issue){
+ DiagnosticReport(Map<String,String> facts,List<String> events,String issue){this(facts,events,issue,null);}
+ DiagnosticReport(Map<String,String> facts,List<String> events,String issue,WaitDiagnostic wait){this(UUID.randomUUID().toString(),facts,events,issue,wait);}
+ DiagnosticReport(String id,Map<String,String> facts,List<String> events,String issue){this(id,facts,events,issue,null);}
+ private DiagnosticReport(String id,Map<String,String> facts,List<String> events,String issue,WaitDiagnostic wait){
   if(!id.matches("[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}")||!oneOf(issue,ISSUES)||facts.size()!=KEYS.length||events.size()>16)throw new IllegalArgumentException("invalid report");
   StringBuilder out=new StringBuilder("{\n  \"schema\":1,\n  \"report_id\":").append(quoted(id)).append(",\n  \"issue\":").append(quoted(issue)).append(",\n  \"facts\":{\n");
   for(int i=0;i<KEYS.length;i++){String key=KEYS[i],value=facts.get(key);if(!valid(key,value))throw new IllegalArgumentException("invalid fact");out.append("    ").append(quoted(key)).append(':').append(quoted(value)).append(i+1==KEYS.length?"\n":",\n");}
@@ -42,6 +44,7 @@ final class DiagnosticReport {
   this.id=id;json=out.toString();if(json.getBytes(StandardCharsets.UTF_8).length>MAX_BYTES)throw new IllegalArgumentException("oversized report");
   activationSummary=ActivationCheck.summary(events);
   String history=ActivationCheck.readinessHistory(events);
-  readinessDetails=history.isEmpty()?"":"透視鏡 "+facts.get("app_version")+" 就緒摘要\n回報編號 "+id+"\n"+activationSummary+"\n"+history;
+  readinessDetails=history.isEmpty()&&wait==null?"":"透視鏡 "+facts.get("app_version")+" 就緒摘要\n回報編號 "+id+"\n"+activationSummary
+    +(wait==null?"":"\n"+wait.summary())+(history.isEmpty()?"":"\n"+history);
  }
 }
