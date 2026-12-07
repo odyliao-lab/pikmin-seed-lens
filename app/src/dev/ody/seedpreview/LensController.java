@@ -42,6 +42,7 @@ final class LensController {
     String settingsError="",eligibility="";
     LensContext autoAttempt;
     private GameReadiness.Observation readiness;
+    private LensContext readinessContext;
     private long readinessAt;
     private Long waitingSince;
     private LensContext lastWaitSession;
@@ -88,11 +89,11 @@ final class LensController {
         });
     }
     private void resetWait(){
-        readiness=null;waitingSince=null;lastWaitSession=null;waitSession=WaitDiagnostic.Session.UNKNOWN;
+        readiness=null;readinessContext=null;waitingSince=null;lastWaitSession=null;waitSession=WaitDiagnostic.Session.UNKNOWN;
         DiagnosticStore.clearWait(operations.context);
     }
     private void observeReadiness(LensContext current,GameReadiness.Observation observed){
-        readiness=observed;readinessAt=System.nanoTime();
+        readiness=observed;readinessContext=current;readinessAt=System.nanoTime();
         if(waitingSince==null){
             if(observed.phase==GameReadiness.READY)return;
             waitingSince=readinessAt;
@@ -108,7 +109,15 @@ final class LensController {
     }
     private String readinessHint(){
         if(readiness==null||!anyGroup()||!armed()||settingsDirty||blockedFor(reportContext))return "";
+        if(readinessContext==null?reportContext!=null:!readinessContext.same(reportContext))return "";
         if(readiness.phase==GameReadiness.NO_PROCESS&&gameAbsent())return "";
+        if(reportContext!=null){
+            // A renderer that has already reported on this session has its own
+            // fresh/stale status. Preflight hints explain the earlier wait.
+            String header=LensStatus.sessionHeader()+reportContext.record();
+            if(reportRaw!=null&&reportRaw.startsWith(header)&&reportRaw.contains("\nLENS_MEMBER\t"))return "";
+            if(gpsRaw!=null&&gpsRaw.startsWith(header+"v1\t"))return "";
+        }
         return readiness.hint(System.nanoTime()-readinessAt);
     }
     void watcherStartFailed(){
