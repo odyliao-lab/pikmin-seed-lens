@@ -8,13 +8,13 @@ import java.lang.ref.WeakReference;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 /** Process-owned gate survives Activity changes; consents belong to the view. */
 final class LensController {
     interface Observer { void changed(); }
     interface Confirmation { void finished(LensContext context,boolean blocked); }
     private static LensController instance;
-    private static final String STARTUP_WAIT="等待遊戲啟動完成，請先留在遊戲內。";
     static synchronized LensController get(Context context){if(instance==null)instance=new LensController(context);return instance;}
     final LensOperations operations;
     final SharedPreferences preferences;
@@ -41,6 +41,11 @@ final class LensController {
     long syncedRevision=-1,syncRetryAt;
     String settingsError="",eligibility="";
     LensContext autoAttempt;
+    private GameReadiness.Observation readiness;
+    private long readinessAt;
+    private Long waitingSince;
+    private LensContext lastWaitSession;
+    private WaitDiagnostic.Session waitSession=WaitDiagnostic.Session.UNKNOWN;
     LensStatus.Phase barrierPhase=LensStatus.Phase.UNKNOWN;
     private LensController(Context context){
         operations=new LensOperations(context);preferences=context.getApplicationContext().getSharedPreferences("lens-interface",Context.MODE_PRIVATE);
@@ -76,6 +81,36 @@ final class LensController {
     void detach(Observer value){if(observer.get()==value)observer.clear();}
     private void notifyView(){Observer value=observer.get();if(value!=null)value.changed();}
     private void activation(ActivationCheck check){DiagnosticStore.recordActivation(operations.context,check);}
+    void rootBeforeLaunch(Consumer<RootDiagnostic> callback){
+        worker.execute(()->{
+            RootDiagnostic result=operations.rootBeforeLaunch();
+            main.post(()->callback.accept(result));
+        });
+    }
+    private void resetWait(){
+        readiness=null;waitingSince=null;lastWaitSession=null;waitSession=WaitDiagnostic.Session.UNKNOWN;
+        DiagnosticStore.clearWait(operations.context);
+    }
+    private void observeReadiness(LensContext current,GameReadiness.Observation observed){
+        readiness=observed;readinessAt=System.nanoTime();
+        if(waitingSince==null){
+            if(observed.phase==GameReadiness.READY)return;
+            waitingSince=readinessAt;
+        }
+        if(observed.phase==GameReadiness.SESSION_CHANGED||
+                (current!=null&&lastWaitSession!=null&&!lastWaitSession.same(current)))waitSession=WaitDiagnostic.Session.CHANGED;
+        else if(current!=null&&lastWaitSession!=null&&waitSession==WaitDiagnostic.Session.UNKNOWN)waitSession=WaitDiagnostic.Session.SAME;
+        if(current!=null)lastWaitSession=current;
+        DiagnosticStore.saveWait(operations.context,new WaitDiagnostic((readinessAt-waitingSince)/1_000_000_000L,waitSession));
+        if(observed.phase==GameReadiness.READY){
+            waitingSince=null;lastWaitSession=null;waitSession=WaitDiagnostic.Session.UNKNOWN;
+        }
+    }
+    private String readinessHint(){
+        if(readiness==null||!anyGroup()||!armed()||settingsDirty||blockedFor(reportContext))return "";
+        if(readiness.phase==GameReadiness.NO_PROCESS&&gameAbsent())return "";
+        return readiness.hint(System.nanoTime()-readinessAt);
+    }
     void watcherStartFailed(){
         reason="顯示等待服務無法啟動；請回 App 重新核對。";
         if(anyGroup())activation(ActivationCheck.CHECK_WATCHER_START);
@@ -101,7 +136,9 @@ final class LensController {
         if(!preferences.edit().putBoolean(intentKey(i),enabled).commit()){
             reason="選擇未保存，請重試。";notifyView();return;
         }
+        boolean wasOn=anyGroup();
         wanted(i,enabled);intentPresent[i]=true;++intentRevision;
+        if(!anyGroup()||!wasOn)resetWait();
         settingsDirty=true;settingsError="";syncRetryAt=0;reason="";
         if(i==4)gpsRaw=null;
         DiagnosticStore.record(operations.context,"GROUP_SAVED");
@@ -177,6 +214,7 @@ final class LensController {
         if(!edit.commit()){reason="關閉意願未保存，尚未關閉全部；請重試。";notifyView();return;}
         for(int i=0;i<5;i++){wanted(i,false);intentPresent[i]=true;}
         ++intentRevision;settingsDirty=true;syncRetryAt=0;settingsError="";reason="";gpsRaw=null;reportRaw=null;
+        resetWait();
         DiagnosticStore.record(operations.context,"ALL_OFF_BEGIN");
         activation(ActivationCheck.CHECK_FEATURES_OFF);notifyView();wake();kick();
     }
@@ -228,7 +266,6 @@ final class LensController {
         if(anyGroup()&&!armed())return "選擇已保存，等待首次套用確認";
         if(anyGroup()&&(operations.extensionAvailability()!=null
                 ||Boolean.TRUE.equals(gpsOn)&&operations.gpsAvailability()!=null))return "目前環境不符；請開啟診斷查看";
-        if(reason.equals(STARTUP_WAIT))return STARTUP_WAIT;
         if(!reason.isEmpty())return "核對未通過；請開啟透視鏡查看";
         return overview();
     }
@@ -242,6 +279,7 @@ final class LensController {
             if(!armed())return "已開啟，等待首次確認";
             if(blockedFor(reportContext)&&!gameAbsent())return "已開啟，需要正常重開遊戲";
             if(settingsDirty)return "選擇已保存，等待套用";
+            String waiting=readinessHint();if(!waiting.isEmpty())return waiting;
             if(gameAbsent())return "已開啟，等待遊戲";
             boolean display=false;for(Boolean value:groupOn)display|=Boolean.TRUE.equals(value);
             if(!display&&Boolean.TRUE.equals(gpsOn))return gpsText;
@@ -266,24 +304,27 @@ final class LensController {
     }
     void monitor(){
         if(pendingOff()||settingsDirty||!armed()||!groupsKnown()||!anyGroup()||!active.compareAndSet(false,true))return;
+        final long revision=intentRevision;
         worker.execute(()->{
-            LensContext found=null;GameReadiness readiness=GameReadiness.QUERY_FAILED;
+            LensContext found=null;GameReadiness.Observation observed=new GameReadiness.Observation(GameReadiness.NO_PROCESS);
             String unsupported=operations.extensionAvailability(),error="";
-            try{if(unsupported==null){found=operations.readContext();if(found!=null)readiness=operations.gameReadiness(found);}}catch(Exception denied){error="等待 Root 或遊戲程序核對；將自動重試。";}
+            try{if(unsupported==null){found=operations.readContext();if(found!=null)observed=operations.gameReadiness(found);}}catch(Exception denied){error="等待 Root 或遊戲程序核對；將自動重試。";}
             final String failure=error;
-            final LensContext current=found;final GameReadiness gameReadiness=readiness;
+            final LensContext current=found;final GameReadiness.Observation gameReadiness=observed;
             main.post(()->{
                 active.set(false);
-                if(pendingOff()||settingsDirty||!armed()||!anyGroup()){kick();return;}
+                if(revision!=intentRevision||pendingOff()||settingsDirty||!armed()||!anyGroup()){kick();return;}
                 if(!failure.isEmpty()){
                     reason=failure;reportReadFailed=true;contextChecked=false;
+                    observeReadiness(current,new GameReadiness.Observation(GameReadiness.QUERY_FAILED));
                     activation(current==null?ActivationCheck.CHECK_ROOT_OR_SESSION:GameReadiness.QUERY_FAILED.check);
                     notifyView();return;
                 }
-                if(unsupported!=null){reason=unsupported;activation(LensOperations.activationBlock(unsupported));notifyView();return;}
-                if(reason.startsWith("等待 Root 或遊戲程序核對")||reason.equals(STARTUP_WAIT))reason="";
+                if(unsupported!=null){reason=unsupported;readiness=null;activation(LensOperations.activationBlock(unsupported));notifyView();return;}
+                if(reason.startsWith("等待 Root 或遊戲程序核對"))reason="";
                 if(current==null){
                     reportContext=null;reportRaw=null;gpsRaw=null;contextChecked=true;reportReadFailed=false;
+                    observeReadiness(null,gameReadiness);
                     if(autoAttempt==null||state.phase==LensStatus.Phase.ON||state.phase==LensStatus.Phase.WAITING)
                         activation(ActivationCheck.CHECK_WAIT_GAME);
                     // Do not erase the last load failure when that game exits.
@@ -299,15 +340,15 @@ final class LensController {
                 runnable|=Boolean.TRUE.equals(gpsOn)&&operations.gpsAvailability()==null;
                 if(!runnable){activation(ActivationCheck.CHECK_ENVIRONMENT);notifyView();return;}
                 if(autoAttempt!=null&&autoAttempt.same(current)){notifyView();return;}
-                if(gameReadiness!=GameReadiness.READY){
-                    if(gameReadiness==GameReadiness.STARTING)reason=STARTUP_WAIT;
-                    activation(gameReadiness.check);
+                observeReadiness(current,gameReadiness);
+                if(gameReadiness.phase!=GameReadiness.READY){
+                    activation(gameReadiness.phase.check);
                     notifyView();return;
                 }
                 reportContext=current;reportRaw=null;reason="";
                 execute(LensStatus.Action.ENABLE,current,true,()->{
                     GameReadiness recheck;
-                    try{recheck=operations.gameReadiness(current);}
+                    try{recheck=operations.gameReadiness(current).phase;}
                     catch(Exception failureDuringCheck){activation(GameReadiness.QUERY_FAILED.check);throw failureDuringCheck;}
                     if(recheck==GameReadiness.READY)return true;
                     activation(recheck.check);

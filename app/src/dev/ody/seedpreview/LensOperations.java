@@ -13,7 +13,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** Same guarded native operations; no UI preference can authorize an operation. */
 final class LensOperations {
     interface Foreground { boolean showGame() throws Exception; }
-    private static final int API32_STARTUP_SECONDS=90;
     private static final String GAME_CONTEXT="set -eu\n[ $(id -u) = 0 ]\np=$(pidof com.nianticlabs.pikmin || true); case \"$p\" in ''|*[!0-9]*) exit 3;; esac\nt=$(sed 's/.*) //' /proc/$p/stat | awk '{print $20}')\nb=$(cat /proc/sys/kernel/random/boot_id)\n";
     static final String CONTEXT_SCRIPT=GAME_CONTEXT+"printf '%s\\t%s\\t%s\\n' \"$p\" \"$t\" \"$b\"\n";
     static final class Reply {
@@ -143,16 +142,18 @@ final class LensOperations {
         if(current!=null)script+="p=$(pidof com.nianticlabs.pikmin || true); case \"$p\" in ''|*[!0-9]*) exit 3;; esac\nt=$(sed 's/.*) //' /proc/$p/stat | awk '{print $20}')\nb=$(cat /proc/sys/kernel/random/boot_id)\n"+current.shellGuard()+"printf 'LENS_SESSION\\t%s\\t%s\\t%s\\n' \"$p\" \"$t\" \"$b\"\n";
         return shell(script+"exec "+loader+" "+arguments+"\n",false,null);
     }
-    GameReadiness gameReadiness(LensContext current)throws Exception{
+    RootDiagnostic rootBeforeLaunch(){return DiagnosticCollector.root();}
+    GameReadiness.Observation gameReadiness(LensContext current)throws Exception{
         PackageInfo game=gameInfo();
         String script=GAME_CONTEXT+current.shellGuard();
         if(Compatibility.usesApi32StartupWait(Build.VERSION.SDK_INT,Build.SUPPORTED_ABIS[0],game.versionName,game.getLongVersionCode())){
             // On API32 the splash can be foreground with libil2cpp mapped.
             // Preserve the verified cold-start delay for 158.1 and its successor.
             script+="hz=$(getconf CLK_TCK) || exit 7\n"
-                +"awk -v start=\"$t\" -v hz=\"$hz\" -v delay="+API32_STARTUP_SECONDS+" 'NR==1 {"
+                +"awk -v start=\"$t\" -v hz=\"$hz\" -v delay="+GameReadiness.Observation.STARTUP_SECONDS+" 'NR==1 {"
                 +"if (hz !~ /^[1-9][0-9]*$/ || $1 !~ /^[0-9]+[.][0-9]+$/ || $1<start/hz) exit 7; "
-                +"exit (($1-start/hz)<delay ? 8 : 0)} END {if (NR==0) exit 7}' /proc/uptime || exit $?\n";
+                +"age=$1-start/hz; if (age<delay) {left=delay-age; sec=int(left); if(sec<left)sec++; "
+                +"printf \"LENS_STARTUP\\t%d\\n\", sec; exit 8} exit 0} END {if (NR==0) exit 7}' /proc/uptime || exit $?\n";
         }
         // A grep miss is distinct from a failed read. Both keep readiness closed.
         script+="grep -q '/libil2cpp.so' /proc/$p/maps || { case $? in 1) exit 9;; *) exit 10;; esac; }\n"
@@ -160,7 +161,7 @@ final class LensOperations {
             +"|| { case $? in 1) exit 11;; *) exit 10;; esac; }\n";
         Reply r=shell(script,true,null);
         if(!r.complete||r.exit==7)throw new IOException("game startup readiness unavailable");
-        return GameReadiness.classify(r.exit,r.output);
+        return GameReadiness.Observation.fromReply(r.exit,r.output);
     }
     private String hashAsset(String name)throws Exception{
         MessageDigest digest=MessageDigest.getInstance("SHA-256");

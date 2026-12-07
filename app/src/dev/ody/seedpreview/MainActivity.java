@@ -18,9 +18,14 @@ public final class MainActivity extends Activity implements LensController.Obser
     Switch gpsSwitch;TextView gpsReport;
     boolean suppress;
     Runnable afterNotification;
+    Button launch;
+    Intent pendingGame;
+    RootDiagnostic launchRoot;
+    boolean resumed;
     @Override public void onCreate(Bundle saved){super.onCreate(saved);controller=LensController.get(this);build();if(saved==null)offerFirstCheck();}
-    @Override protected void onResume(){super.onResume();controller.attach(this);try{startService(new Intent(this,LensUpdateCheckService.class));}catch(RuntimeException ignored){}controller.refreshGroups();updates.postDelayed(poll,3000);if(controller.armed()&&controller.needsWatch())offerNotifications();}
-    @Override protected void onPause(){updates.removeCallbacks(poll);controller.detach(this);super.onPause();}
+    @Override protected void onResume(){super.onResume();resumed=true;controller.attach(this);try{startService(new Intent(this,LensUpdateCheckService.class));}catch(RuntimeException ignored){}controller.refreshGroups();updates.postDelayed(poll,3000);if(controller.armed()&&controller.needsWatch())offerNotifications();finishRootBeforeLaunch();}
+    @Override protected void onPause(){resumed=false;updates.removeCallbacks(poll);controller.detach(this);super.onPause();}
+    @Override public void onWindowFocusChanged(boolean focused){super.onWindowFocusChanged(focused);if(focused)finishRootBeforeLaunch();}
     void build(){
         boolean dark=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES;
         style=new ForestStyle(this,dark);LinearLayout root=style.column();root.setBackgroundColor(style.paper);
@@ -66,11 +71,51 @@ public final class MainActivity extends Activity implements LensController.Obser
         LinearLayout footer=style.column();footer.setPadding(style.dp(16),style.dp(8),style.dp(16),style.dp(6));root.addView(footer,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout actions=new LinearLayout(this);
         Button off=action("關閉全部",false);closeAll=off;off.setOnClickListener(v->controller.allOff());LinearLayout.LayoutParams offSize=new LinearLayout.LayoutParams(0,-2,1);offSize.rightMargin=style.dp(8);actions.addView(off,offSize);
-        Button launch=action("開啟遊戲 ↗",true);actions.addView(launch,new LinearLayout.LayoutParams(0,-2,1));
-        launch.setOnClickListener(v->{Runnable open=()->{if(controller.anyGroup()&&controller.armed())LensService.start(this);Intent game=getPackageManager().getLaunchIntentForPackage("com.nianticlabs.pikmin");if(game!=null)startActivity(game);};if(controller.anyGroup()&&!controller.armed())consent(open);else open.run();});style.add(footer,actions,4);
+        launch=action("開啟遊戲 ↗",true);actions.addView(launch,new LinearLayout.LayoutParams(0,-2,1));
+        launch.setOnClickListener(v->{
+            if(pendingGame!=null){pendingGame=null;launchRoot=null;launch.setText("開啟遊戲 ↗");return;}
+            if(controller.anyGroup()&&!controller.armed())consent(this::prepareGameLaunch);
+            else prepareGameLaunch();
+        });style.add(footer,actions,4);
         String version="未知";try{version=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}
         TextView versionLabel=style.text("v"+version+"  ·  開發者 odyliao-lab",11,style.muted,false);versionLabel.setGravity(Gravity.CENTER);style.add(footer,versionLabel,0);
         setContentView(root);root.requestApplyInsets();changed();
+    }
+    private void prepareGameLaunch(){
+        Intent game=getPackageManager().getLaunchIntentForPackage("com.nianticlabs.pikmin");
+        if(game==null){Toast.makeText(this,"找不到遊戲的啟動入口。",Toast.LENGTH_SHORT).show();return;}
+        boolean display=false;for(Boolean enabled:controller.groupOn)display|=Boolean.TRUE.equals(enabled);
+        boolean needsRoot=display&&controller.operations.extensionAvailability()==null
+            ||Boolean.TRUE.equals(controller.gpsOn)&&controller.operations.gpsAvailability()==null;
+        if(!needsRoot){openGame(game);return;}
+        pendingGame=game;launch.setText("正在檢查 Root · 點此取消");
+        controller.rootBeforeLaunch(result->{
+            if(isDestroyed()||pendingGame!=game)return;
+            launchRoot=result;finishRootBeforeLaunch();
+        });
+    }
+    private void finishRootBeforeLaunch(){
+        if(!resumed||!hasWindowFocus()||pendingGame==null||launchRoot==null)return;
+        Intent game=pendingGame;RootDiagnostic result=launchRoot;
+        boolean granted="granted".equals(result.root);
+        if(granted&&controller.busy()){launch.setText("正在同步已選功能 · 點此取消");return;}
+        if(granted&&controller.settingsDirty&&controller.settingsError.isEmpty()){
+            launch.setText("正在同步已選功能 · 點此取消");return;
+        }
+        pendingGame=null;launchRoot=null;launch.setText("開啟遊戲 ↗");
+        if(granted&&controller.settingsError.isEmpty()){openGame(game);return;}
+        String message="請在 MuMu 完成透視鏡的 Root 授權，再從工具頁開啟遊戲。";
+        if(granted)message="Root 核對已通過，但功能設定未完成同步。請重試後再開啟遊戲。";
+        if("timeout".equals(result.root))message="等待 Root 授權逾時。請確認 MuMu 的授權視窗後重試。";
+        if(result.namespaceMismatch)message="已取得 Root，但目前環境無法完成掛載命名空間核對。";
+        new AlertDialog.Builder(this).setTitle(granted?"功能設定尚未同步":"Root 尚未通過")
+            .setMessage(message).setNegativeButton("關閉",null)
+            .setPositiveButton("重試",(d,w)->{controller.refreshGroups();prepareGameLaunch();}).show();
+    }
+    private void openGame(Intent game){
+        if(controller.anyGroup()&&controller.armed())LensService.start(this);
+        try{startActivity(game);}
+        catch(ActivityNotFoundException unavailable){Toast.makeText(this,"目前無法開啟遊戲。",Toast.LENGTH_SHORT).show();}
     }
     void offerFirstCheck(){
         android.content.SharedPreferences p=getSharedPreferences("lens-first-use",0);
@@ -127,5 +172,6 @@ public final class MainActivity extends Activity implements LensController.Obser
         else if(!controller.gameAbsent()&&controller.state.phase==LensStatus.Phase.RESTART_REQUIRED)
             text="遊戲仍有舊版顯示或載入未完成，請正常重開遊戲後重新綁定。";
         message.setVisibility(text.isEmpty()?View.GONE:View.VISIBLE);message.setText(text);message.setTextColor(controller.state.blocksEnable()&&!controller.gameAbsent()?style.error:style.muted);
+        finishRootBeforeLaunch();
     }
 }

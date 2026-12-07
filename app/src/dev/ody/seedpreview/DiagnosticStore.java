@@ -7,6 +7,21 @@ import java.util.*;
 /** A small enum-only local ring; never stores raw commands, names, IDs or diagnostics. */
 final class DiagnosticStore {
  static AtomicFile file(Context c){return new AtomicFile(new File(c.getFilesDir(),"diagnostic-events.txt"));}
+ private static AtomicFile waitFile(Context c){return new AtomicFile(new File(c.getFilesDir(),"readiness-wait.txt"));}
+ static WaitDiagnostic waitDiagnostic(Context c){
+  try(InputStream in=waitFile(c).openRead()){
+   byte[] bytes=new byte[64];int n=in.read(bytes);
+   if(n<0||n==bytes.length||in.read()!=-1)return null;
+   return WaitDiagnostic.parse(new String(bytes,0,n,StandardCharsets.US_ASCII));
+  }catch(IOException ignored){return null;}
+ }
+ static void clearWait(Context c){waitFile(c).delete();}
+ static void saveWait(Context c,WaitDiagnostic wait){
+  AtomicFile f=waitFile(c);FileOutputStream out=null;
+  try{
+   out=f.startWrite();out.write(wait.encode().getBytes(StandardCharsets.US_ASCII));f.finishWrite(out);
+  }catch(IOException ignored){if(out!=null)f.failWrite(out);}
+ }
  static List<String> events(Context c){
   try(InputStream in=file(c).openRead()){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[512];int n;while((n=in.read(b))!=-1){if(out.size()+n>2048)return new ArrayList<>();out.write(b,0,n);}List<String> list=new ArrayList<>();for(String s:new String(out.toByteArray(),StandardCharsets.US_ASCII).split("\n")){if(s.isEmpty())continue;if(!DiagnosticReport.oneOf(ActivationCheck.uploadEvent(s),DiagnosticReport.EVENTS)||list.size()==16)return new ArrayList<>();list.add(s);}return list;}catch(Exception e){return new ArrayList<>();}
  }

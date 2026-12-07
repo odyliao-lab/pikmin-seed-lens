@@ -21,6 +21,9 @@ enum ActivationCheck {
     CHECK_GAME_INITIALIZING("遊戲程序仍在初始化。請留在遊戲主畫面。", CHECK_WAIT_FOREGROUND),
     CHECK_FOREGROUND_UNAVAILABLE("無法取得可核對的遊戲前景狀態。", CHECK_WAIT_FOREGROUND),
     CHECK_FOREGROUND_NOT_GAME("前景判定尚未確認遊戲在主畫面。", CHECK_WAIT_FOREGROUND),
+    CHECK_ROOT_PROMPT_FOREGROUND("請完成 MuMu 的 Root 授權，再回到遊戲。", CHECK_WAIT_FOREGROUND),
+    CHECK_LENS_FOREGROUND("請回到遊戲，並留在遊戲主畫面。", CHECK_WAIT_FOREGROUND),
+    CHECK_SYSTEM_FOREGROUND("偵測到 Android 系統視窗。請處理視窗後回到遊戲。", CHECK_WAIT_FOREGROUND),
     CHECK_GAME_QUERY_FAILED("遊戲就緒查詢未完成。", CHECK_ROOT_OR_SESSION);
 
     final String message;

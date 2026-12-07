@@ -10,6 +10,7 @@ final class LensOperations {
  final Context context;volatile int offCalls,readCalls,enableCalls;volatile boolean fail,front,starting,allowEnable,contextFail;volatile LensContext game;
  volatile String unavailable,gpsUnavailable,reportOutput="";volatile int reportCalls;
  volatile GameReadiness readinessOverride;
+ volatile RootDiagnostic rootResult=RootDiagnostic.failure("timeout");
  final Boolean[] saved={false,false,false,false,false};
  final List<String> writes=Collections.synchronizedList(new ArrayList<>());
  volatile CountDownLatch settingEntered,settingRelease,reportEntered,reportRelease;
@@ -30,9 +31,11 @@ final class LensOperations {
  LensContext readContext(){if(fail||contextFail)throw new IllegalStateException("Root denied");return game;}
  Result displayReports(LensContext c){reportCalls++;if(reportEntered!=null){reportEntered.countDown();await(reportRelease);}
   Result result=new Result();result.reply=new Reply(0,reportOutput,true,true);result.version="157.0";result.code=1793360009L;return result;}
- GameReadiness gameReadiness(LensContext current){
-  if(readinessOverride!=null)return readinessOverride;
-  return starting?GameReadiness.STARTING:front?GameReadiness.READY:GameReadiness.NOT_FOREGROUND;
+ RootDiagnostic rootBeforeLaunch(){return rootResult;}
+ GameReadiness.Observation gameReadiness(LensContext current){
+  if(readinessOverride!=null)return new GameReadiness.Observation(readinessOverride);
+  if(starting)return GameReadiness.Observation.fromReply(8,"LENS_STARTUP\t35\n");
+  return new GameReadiness.Observation(front?GameReadiness.READY:GameReadiness.NOT_FOREGROUND);
  }
  Result execute(LensStatus.Action a,LensContext c,Foreground f,Runnable p){enableCalls++;if(!allowEnable)throw new AssertionError("load forbidden");Result result=new Result();result.blocked="host test refusal";return result;}
 }
