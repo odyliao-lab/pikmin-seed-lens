@@ -92,7 +92,7 @@ if($LASTEXITCODE){throw 'Display group protocol checks failed'}
 if($LASTEXITCODE){throw 'Display overview compile failed'}
 & "$JavaHome/bin/java.exe" -cp "$out/tests" dev.ody.seedpreview.DisplayOverviewTest
 if($LASTEXITCODE){throw 'Display overview checks failed'}
-$diagnosticSources=@('ActivationCheck','DiagnosticReport','RootDiagnostic','FirstUseCheck','DiagnosisPolicy','DiagnosticEndpoint','DiagnosticSubmission','DiagnosticUploader','LensUpdateInfo','UpdateCheckPolicy','LensUpdateClient','LensUpdateArchive','UpdateInterlock') | ForEach-Object { "$PSScriptRoot/src/dev/ody/seedpreview/$_.java" }
+$diagnosticSources=@('ActivationCheck','GameReadiness','DiagnosticReport','RootDiagnostic','FirstUseCheck','DiagnosisPolicy','DiagnosticEndpoint','DiagnosticSubmission','DiagnosticUploader','LensUpdateInfo','UpdateCheckPolicy','LensUpdateClient','LensUpdateArchive','UpdateInterlock') | ForEach-Object { "$PSScriptRoot/src/dev/ody/seedpreview/$_.java" }
 & "$JavaHome/bin/javac.exe" -encoding UTF-8 -classpath "$out/tests" -d "$out/tests" @diagnosticSources "$PSScriptRoot/tests/DiagnosticPolicyTest.java" "$PSScriptRoot/tests/DiagnosticUploadTest.java" "$PSScriptRoot/tests/LensUpdateTest.java" "$PSScriptRoot/tests/LensUpdateResumeTest.java"
 if($LASTEXITCODE){throw 'Diagnostic/update policy compile failed'}
 & "$JavaHome/bin/java.exe" -cp "$out/tests" dev.ody.seedpreview.DiagnosticPolicyTest

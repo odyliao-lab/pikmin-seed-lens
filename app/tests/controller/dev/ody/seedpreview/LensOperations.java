@@ -4,12 +4,12 @@ import java.util.*;
 import java.util.concurrent.*;
 final class LensOperations {
  interface Foreground {boolean showGame()throws Exception;}
- enum GameReadiness { NOT_FOREGROUND, STARTING, READY }
  static final class Reply {final int exit;final String output;final boolean started,complete;
   Reply(int e,String s,boolean start,boolean c){exit=e;output=s;started=start;complete=c;}}
  static final class Result {Reply reply;String version,blocked;long code;}
  final Context context;volatile int offCalls,readCalls,enableCalls;volatile boolean fail,front,starting,allowEnable,contextFail;volatile LensContext game;
  volatile String unavailable,gpsUnavailable,reportOutput="";volatile int reportCalls;
+ volatile GameReadiness readinessOverride;
  final Boolean[] saved={false,false,false,false,false};
  final List<String> writes=Collections.synchronizedList(new ArrayList<>());
  volatile CountDownLatch settingEntered,settingRelease,reportEntered,reportRelease;
@@ -31,6 +31,7 @@ final class LensOperations {
  Result displayReports(LensContext c){reportCalls++;if(reportEntered!=null){reportEntered.countDown();await(reportRelease);}
   Result result=new Result();result.reply=new Reply(0,reportOutput,true,true);result.version="157.0";result.code=1793360009L;return result;}
  GameReadiness gameReadiness(LensContext current){
+  if(readinessOverride!=null)return readinessOverride;
   return starting?GameReadiness.STARTING:front?GameReadiness.READY:GameReadiness.NOT_FOREGROUND;
  }
  Result execute(LensStatus.Action a,LensContext c,Foreground f,Runnable p){enableCalls++;if(!allowEnable)throw new AssertionError("load forbidden");Result result=new Result();result.blocked="host test refusal";return result;}

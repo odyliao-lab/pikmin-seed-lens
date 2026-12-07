@@ -8,7 +8,7 @@ import java.util.*;
 final class DiagnosticStore {
  static AtomicFile file(Context c){return new AtomicFile(new File(c.getFilesDir(),"diagnostic-events.txt"));}
  static List<String> events(Context c){
-  try(InputStream in=file(c).openRead()){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[512];int n;while((n=in.read(b))!=-1){if(out.size()+n>2048)return new ArrayList<>();out.write(b,0,n);}List<String> list=new ArrayList<>();for(String s:new String(out.toByteArray(),StandardCharsets.US_ASCII).split("\n")){if(s.isEmpty())continue;if(!DiagnosticReport.oneOf(s,DiagnosticReport.EVENTS)||list.size()==16)return new ArrayList<>();list.add(s);}return list;}catch(Exception e){return new ArrayList<>();}
+  try(InputStream in=file(c).openRead()){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[512];int n;while((n=in.read(b))!=-1){if(out.size()+n>2048)return new ArrayList<>();out.write(b,0,n);}List<String> list=new ArrayList<>();for(String s:new String(out.toByteArray(),StandardCharsets.US_ASCII).split("\n")){if(s.isEmpty())continue;if(!DiagnosticReport.oneOf(ActivationCheck.uploadEvent(s),DiagnosticReport.EVENTS)||list.size()==16)return new ArrayList<>();list.add(s);}return list;}catch(Exception e){return new ArrayList<>();}
  }
  static synchronized void record(Context c,String event){
   if(!DiagnosticReport.oneOf(event,DiagnosticReport.EVENTS))return;

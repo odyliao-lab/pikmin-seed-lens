@@ -80,6 +80,15 @@ public final class DiagnosticsActivity extends Activity {
  void showReport(DiagnosticReport report,String previousEmail){
   LinearLayout box=style.column();box.setBackgroundColor(style.paper);box.setPadding(style.dp(18),style.dp(8),style.dp(18),0);
   style.add(box,style.text("上次啟用檢查\n"+report.activationSummary,14,style.ink,false),8);
+  if(!report.readinessDetails.isEmpty()){
+   style.add(box,style.text("完整就緒分類可另行複製，並與回報編號一併提供。",13,style.muted,false),6);
+   Button copy=style.button("複製就緒摘要",false);
+   copy.setOnClickListener(v->{
+    getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("透視鏡就緒摘要",report.readinessDetails));
+    Toast.makeText(this,"已複製就緒摘要",Toast.LENGTH_SHORT).show();
+   });
+   style.add(box,copy,6);
+  }
   style.add(box,style.text("以下是實際提供的全部資料。本機編號不是送出成功收據。",13,style.muted,false),8);
   TextView body=style.text(report.json,11,style.ink,false);body.setTypeface(Typeface.MONOSPACE);body.setTextIsSelectable(true);ScrollView view=new ScrollView(this);view.addView(body);box.addView(view,new LinearLayout.LayoutParams(-1,style.dp(160)));
   style.add(box,style.text("Email（選填）",13,style.ink,true),8);
