@@ -116,7 +116,7 @@ public final class DiagnosticPolicyTest {
   for(String body:new String[]{"{}","{\"status\":\"accepted\",\"report_id\":\"wrong\"}","{\"status\":\"accepted\",\"report_id\":\""+report.id+"\",\"extra\":1}","{\"status\":\"rejected\",\"status\":\"accepted\",\"report_id\":\""+report.id+"\"}"})check(!DiagnosticReport.receipt(body,report.id));
   try{DiagnosticUploader.send(report,false);throw new AssertionError("upload without consent");}catch(java.io.IOException expected){check(true);}
   check(!DiagnosticEndpoint.allowed(DiagnosticEndpoint.URL+"?next=evil"));
-  if(args.length>0)Files.write(Paths.get(args[0]),detailed.json.getBytes(StandardCharsets.UTF_8));
+  if(args.length>0)Files.write(Paths.get(args[0]),new DiagnosticReport(report.id,f,readiness,"cannot_enable").json.getBytes(StandardCharsets.UTF_8));
   System.out.println("DiagnosticPolicyTest: "+checks+" privacy/advice checks; fixture contains synthetic data only");
  }
 }
