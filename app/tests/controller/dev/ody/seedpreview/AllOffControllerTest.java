@@ -84,6 +84,13 @@ public final class AllOffControllerTest {
    check(consent.operations.enableCalls==0&&consent.autoAttempt==null&&consent.reason.contains("等待遊戲啟動"));
    check(DiagnosticStore.checks.get(consent.operations.context)==ActivationCheck.CHECK_WAIT_STARTUP);
    consent.operations.starting=false;
+   for(GameReadiness waiting:new GameReadiness[]{GameReadiness.NO_PROCESS,GameReadiness.SESSION_CHANGED,
+     GameReadiness.INITIALIZING,GameReadiness.FOREGROUND_UNAVAILABLE,GameReadiness.NOT_FOREGROUND,GameReadiness.QUERY_FAILED}){
+    consent.operations.readinessOverride=waiting;consent.monitor();settle(consent);
+    check(consent.operations.enableCalls==0&&consent.autoAttempt==null);
+    check(DiagnosticStore.checks.get(consent.operations.context)==waiting.check);
+   }
+   consent.operations.readinessOverride=null;
    consent.monitor();settle(consent);check(consent.operations.enableCalls==1&&consent.autoAttempt.same(owner));
    consent.monitor();settle(consent);check(consent.operations.enableCalls==1);
    consent.barrier=owner;consent.autoAttempt=null;consent.monitor();settle(consent);check(consent.operations.enableCalls==1);

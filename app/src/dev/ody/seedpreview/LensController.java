@@ -267,17 +267,18 @@ final class LensController {
     void monitor(){
         if(pendingOff()||settingsDirty||!armed()||!groupsKnown()||!anyGroup()||!active.compareAndSet(false,true))return;
         worker.execute(()->{
-            LensContext found=null;LensOperations.GameReadiness readiness=LensOperations.GameReadiness.NOT_FOREGROUND;
+            LensContext found=null;GameReadiness readiness=GameReadiness.QUERY_FAILED;
             String unsupported=operations.extensionAvailability(),error="";
             try{if(unsupported==null){found=operations.readContext();if(found!=null)readiness=operations.gameReadiness(found);}}catch(Exception denied){error="等待 Root 或遊戲程序核對；將自動重試。";}
             final String failure=error;
-            final LensContext current=found;final LensOperations.GameReadiness gameReadiness=readiness;
+            final LensContext current=found;final GameReadiness gameReadiness=readiness;
             main.post(()->{
                 active.set(false);
                 if(pendingOff()||settingsDirty||!armed()||!anyGroup()){kick();return;}
                 if(!failure.isEmpty()){
                     reason=failure;reportReadFailed=true;contextChecked=false;
-                    activation(ActivationCheck.CHECK_ROOT_OR_SESSION);notifyView();return;
+                    activation(current==null?ActivationCheck.CHECK_ROOT_OR_SESSION:GameReadiness.QUERY_FAILED.check);
+                    notifyView();return;
                 }
                 if(unsupported!=null){reason=unsupported;activation(LensOperations.activationBlock(unsupported));notifyView();return;}
                 if(reason.startsWith("等待 Root 或遊戲程序核對")||reason.equals(STARTUP_WAIT))reason="";
@@ -298,14 +299,20 @@ final class LensController {
                 runnable|=Boolean.TRUE.equals(gpsOn)&&operations.gpsAvailability()==null;
                 if(!runnable){activation(ActivationCheck.CHECK_ENVIRONMENT);notifyView();return;}
                 if(autoAttempt!=null&&autoAttempt.same(current)){notifyView();return;}
-                if(gameReadiness!=LensOperations.GameReadiness.READY){
-                    if(gameReadiness==LensOperations.GameReadiness.STARTING){
-                        reason=STARTUP_WAIT;activation(ActivationCheck.CHECK_WAIT_STARTUP);
-                    }else activation(ActivationCheck.CHECK_WAIT_FOREGROUND);
+                if(gameReadiness!=GameReadiness.READY){
+                    if(gameReadiness==GameReadiness.STARTING)reason=STARTUP_WAIT;
+                    activation(gameReadiness.check);
                     notifyView();return;
                 }
                 reportContext=current;reportRaw=null;reason="";
-                execute(LensStatus.Action.ENABLE,current,true,()->operations.gameReadiness(current)==LensOperations.GameReadiness.READY);
+                execute(LensStatus.Action.ENABLE,current,true,()->{
+                    GameReadiness recheck;
+                    try{recheck=operations.gameReadiness(current);}
+                    catch(Exception failureDuringCheck){activation(GameReadiness.QUERY_FAILED.check);throw failureDuringCheck;}
+                    if(recheck==GameReadiness.READY)return true;
+                    activation(recheck.check);
+                    return false;
+                });
             });
         });
     }

@@ -11,7 +11,9 @@ public final class DiagnosticPolicyTest {
   Map<String,String> f=sample();DiagnosticReport report=new DiagnosticReport("11111111-1111-4111-8111-111111111111",f,Arrays.asList("ENABLE_BEGIN","ENABLE_ON"),"cannot_enable");
   check(!report.json.contains("account"));check(report.json.contains("\"root\":\"granted\""));
   List<String> stages=new ArrayList<>();
-  for(ActivationCheck stage:ActivationCheck.values())stages.add(stage.name());
+  for(ActivationCheck stage:ActivationCheck.values()){
+   if(stage.name().equals(ActivationCheck.uploadEvent(stage.name())))stages.add(stage.name());
+  }
   stages.add("GROUP_SAVED");
   DiagnosticReport activationReport=new DiagnosticReport(report.id,f,stages,"cannot_enable");
   check(activationReport.activationSummary.equals(ActivationCheck.CHECK_UPDATE_BUSY.message));
@@ -19,6 +21,33 @@ public final class DiagnosticPolicyTest {
   check(ActivationCheck.summary(Arrays.asList("CHECK_WAIT_STARTUP","ENABLE_UNKNOWN","LOADER_EXIT_42")).equals(ActivationCheck.CHECK_RESTART.message));
   check(ActivationCheck.summary(Collections.singletonList("GROUP_SAVED")).contains("尚未記錄"));
   check(!activationReport.json.contains("activationSummary")&&activationReport.json.contains("\"CHECK_ROOT_OR_SESSION\""));
+  String gameLine="topResumedActivity=ActivityRecord{fixture u0 com.nianticlabs.pikmin/.Fixture}";
+  String otherLine="topResumedActivity=ActivityRecord{fixture u0 owned.fixture/.Private}";
+  check(GameReadiness.classify(0,gameLine)==GameReadiness.READY);
+  check(GameReadiness.classify(0,gameLine+"\n\n"+gameLine)==GameReadiness.READY);
+  check(GameReadiness.classify(0,gameLine+"\n"+gameLine+"\n"+gameLine)==GameReadiness.FOREGROUND_UNAVAILABLE);
+  check(GameReadiness.classify(0,"\n")==GameReadiness.FOREGROUND_UNAVAILABLE);
+  check(GameReadiness.classify(0,gameLine+"\n"+otherLine)==GameReadiness.NOT_FOREGROUND);
+  check(GameReadiness.classify(3,gameLine)==GameReadiness.NO_PROCESS);
+  check(GameReadiness.classify(6,gameLine)==GameReadiness.SESSION_CHANGED);
+  check(GameReadiness.classify(8,gameLine)==GameReadiness.STARTING);
+  check(GameReadiness.classify(9,gameLine)==GameReadiness.INITIALIZING);
+  check(GameReadiness.classify(10,gameLine)==GameReadiness.QUERY_FAILED);
+  check(GameReadiness.classify(11,gameLine)==GameReadiness.FOREGROUND_UNAVAILABLE);
+  check(GameReadiness.classify(255,gameLine)==GameReadiness.QUERY_FAILED);
+  List<String> readiness=Arrays.asList(GameReadiness.NO_PROCESS.check.name(),GameReadiness.SESSION_CHANGED.check.name(),
+    GameReadiness.INITIALIZING.check.name(),GameReadiness.FOREGROUND_UNAVAILABLE.check.name(),
+    GameReadiness.NOT_FOREGROUND.check.name(),GameReadiness.QUERY_FAILED.check.name());
+  DiagnosticReport detailed=new DiagnosticReport(report.id,f,readiness,"cannot_enable");
+  check(detailed.activationSummary.equals(ActivationCheck.CHECK_GAME_QUERY_FAILED.message));
+  check(detailed.readinessDetails.contains(report.id)&&detailed.readinessDetails.contains(String.join(" → ",readiness)));
+  for(GameReadiness stage:GameReadiness.values())if(stage.check!=null){
+   String local=stage.check.name(), projected=ActivationCheck.uploadEvent(local);
+   check(DiagnosticReport.oneOf(projected,DiagnosticReport.EVENTS));
+   if(!local.equals(projected))check(!detailed.json.contains(local));
+  }
+  check(!detailed.readinessDetails.contains(otherLine)&&!detailed.readinessDetails.contains("owned.fixture"));
+  check(detailed.json.contains("\"CHECK_WAIT_FOREGROUND\"")&&detailed.json.contains("\"CHECK_ROOT_OR_SESSION\""));
   rejected(()->new DiagnosticReport(f,Collections.singletonList("CHECK_42,12"),"cannot_enable"));
   check(!advice(f).contains("未精確配對"));check(!advice(f).contains("Android／API 尚未支援"));
   String success="LENS_DIAG_ROOT\t0\nLENS_DIAG_BRIDGE\tlibnb.so\nLENS_DIAG_SELINUX\tEnforcing\n";
@@ -73,7 +102,7 @@ public final class DiagnosticPolicyTest {
   for(String body:new String[]{"{}","{\"status\":\"accepted\",\"report_id\":\"wrong\"}","{\"status\":\"accepted\",\"report_id\":\""+report.id+"\",\"extra\":1}","{\"status\":\"rejected\",\"status\":\"accepted\",\"report_id\":\""+report.id+"\"}"})check(!DiagnosticReport.receipt(body,report.id));
   try{DiagnosticUploader.send(report,false);throw new AssertionError("upload without consent");}catch(java.io.IOException expected){check(true);}
   check(!DiagnosticEndpoint.allowed(DiagnosticEndpoint.URL+"?next=evil"));
-  if(args.length>0)Files.write(Paths.get(args[0]),activationReport.json.getBytes(StandardCharsets.UTF_8));
+  if(args.length>0)Files.write(Paths.get(args[0]),detailed.json.getBytes(StandardCharsets.UTF_8));
   System.out.println("DiagnosticPolicyTest: "+checks+" privacy/advice checks; fixture contains synthetic data only");
  }
 }

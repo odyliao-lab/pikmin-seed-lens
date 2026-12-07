@@ -13,7 +13,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** Same guarded native operations; no UI preference can authorize an operation. */
 final class LensOperations {
     interface Foreground { boolean showGame() throws Exception; }
-    enum GameReadiness { NOT_FOREGROUND, STARTING, READY }
     private static final int API32_STARTUP_SECONDS=90;
     private static final String GAME_CONTEXT="set -eu\n[ $(id -u) = 0 ]\np=$(pidof com.nianticlabs.pikmin || true); case \"$p\" in ''|*[!0-9]*) exit 3;; esac\nt=$(sed 's/.*) //' /proc/$p/stat | awk '{print $20}')\nb=$(cat /proc/sys/kernel/random/boot_id)\n";
     static final String CONTEXT_SCRIPT=GAME_CONTEXT+"printf '%s\\t%s\\t%s\\n' \"$p\" \"$t\" \"$b\"\n";
@@ -155,17 +154,13 @@ final class LensOperations {
                 +"if (hz !~ /^[1-9][0-9]*$/ || $1 !~ /^[0-9]+[.][0-9]+$/ || $1<start/hz) exit 7; "
                 +"exit (($1-start/hz)<delay ? 8 : 0)} END {if (NR==0) exit 7}' /proc/uptime || exit $?\n";
         }
-        script+="grep -q '/libil2cpp.so' /proc/$p/maps || exit 3\n"
-            +"dumpsys activity activities | grep -E 'topResumedActivity=|^[[:space:]]*(mResumedActivity|ResumedActivity):'\n";
+        // A grep miss is distinct from a failed read. Both keep readiness closed.
+        script+="grep -q '/libil2cpp.so' /proc/$p/maps || { case $? in 1) exit 9;; *) exit 10;; esac; }\n"
+            +"dumpsys activity activities | grep -E 'topResumedActivity=|^[[:space:]]*(mResumedActivity|ResumedActivity):' "
+            +"|| { case $? in 1) exit 11;; *) exit 10;; esac; }\n";
         Reply r=shell(script,true,null);
         if(!r.complete||r.exit==7)throw new IOException("game startup readiness unavailable");
-        if(r.exit==8)return GameReadiness.STARTING;
-        if(r.exit!=0)return GameReadiness.NOT_FOREGROUND;
-        int count=0;
-        for(String line:r.output.split("\n"))if(!line.trim().isEmpty()){
-            if(!line.contains(" u0 com.nianticlabs.pikmin/"))return GameReadiness.NOT_FOREGROUND;count++;
-        }
-        return count>0&&count<=2?GameReadiness.READY:GameReadiness.NOT_FOREGROUND;
+        return GameReadiness.classify(r.exit,r.output);
     }
     private String hashAsset(String name)throws Exception{
         MessageDigest digest=MessageDigest.getInstance("SHA-256");
