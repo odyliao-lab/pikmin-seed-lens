@@ -6,9 +6,9 @@
   <img src="docs/images/readme/illustration.jpg" width="260" alt="皮克敏拿著放大鏡觀察花苗的示意插畫">
 </p>
 
-**[下載 0.20.2 診斷版 APK](https://github.com/odyliao-lab/pikmin-control-center-releases/releases/tag/seed-lens-v0.20.2)** · 開發者：odyliao-lab
+**[下載 0.20.3 預覽版 APK](https://github.com/odyliao-lab/pikmin-control-center-releases/releases/tag/seed-lens-v0.20.3)** · 開發者：odyliao-lab
 
-0.20.2 配對遊戲 157.0、158.0、158.1 及 159.0。工具頁的「檢查啟用狀態」會顯示更細的就緒分類，回報預覽可複製詳細摘要。[重測與回報步驟](docs/RELEASE_0202.md)
+0.20.3 配對遊戲 157.0、158.0、158.1 及 159.0。開遊戲前會核對 Root 和已選功能，MuMu Android 12 的冷啟動倒數會顯示在工具頁與通知。[重測與回報步驟](docs/RELEASE_0203.md)
 
 0.20.0 已在 MuMu Android 12（API 32）及 15（API 35）搭配遊戲 159.0（1795997729），驗證冷啟動自動套用、花苗與育苗詳情、成年皮克敏、探險清單與詳情、精華／花瓣、GPS 複製和關閉還原。同機偵測到控制中心時，工具與診斷頁會提示改用獨立模擬器。[驗證紀錄](docs/VALIDATION.md)
 
