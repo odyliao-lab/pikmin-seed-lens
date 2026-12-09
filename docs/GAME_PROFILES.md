@@ -38,6 +38,12 @@ MuMu Android 12 與 Android 15 的 Google Play 原簽章 APK 完全相符。159.
 
 ## 兩個獨立相容層
 
+### 159.1 精確顯示設定（0.21.0／code69）
+
+隔離 MuMu Android 15 的 Google Play 更新至 159.1／1796101194。原簽章 base APK 的 SHA-256 為 `177aab3c0e9f023bafa8b42584ceca2c9adb6fb7db21d0e918ca6afc7f87869a`，ARM64 split 為 `4a2b02273ef329f0926d09251a553d07dc8a8f0e6c1fff244876933ff19e2e95`。
+
+metadata 與 159.0 相同，ELF 已變為 270963648 bytes，SHA-256 為 `affb0bd5d9dee84bf23b3c309b708ad9984b7bcaf6512fa0d25b09b64c5c2617`。使用獨立 159.1 設定，重新抽取 11 個完整方法簽名並核對可執行 segment、入口前綴、文字 veneer 與布局。探險詳情仍使用 layout 2。25 個錯誤位址、指令、摘要、大小與布局案例均被拒絕。
+
 - 平台層：Android API、ABI、Root mount view與載入後端。ARM64與NativeBridge不同，
   同一APK打包兩種後端不等於全部Android／ROM已合格。
 - 遊戲層：versionName/code、完整ELF大小／SHA、五個hook完整簽名／入口指令、文字入口
@@ -79,7 +85,7 @@ OFF不必取得新版本的載入資格；不能以新程序替舊UNKNOWN載入�
 
 ```powershell
 python -m unittest discover -s research -p test_profile_evidence.py
-python research/check_profile_sources.py --game1560 <private-1560-folder> --game1561 <private-1561-folder> --game1570 <private-1570-folder> --game1580 <private-1580-folder> --game1581-apks <private-1581-apk-folder> --game1590 <private-1590-folder> --output <new-private-report.json>
+python research/check_profile_sources.py --game1560 <private-1560-folder> --game1561 <private-1561-folder> --game1570 <private-1570-folder> --game1580 <private-1580-folder> --game1581-apks <private-1581-apk-folder> --game1590 <private-1590-folder> --game1591 <private-1591-folder> --output <new-private-report.json>
 ```
 
 輸出必須是新檔，拒絕覆寫；工具不連裝置、不改來源、不自動核准設定檔。
