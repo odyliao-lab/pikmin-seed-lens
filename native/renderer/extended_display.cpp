@@ -475,7 +475,7 @@ void apply(Record &r,const Binding &b,const std::u16string &source,void *method,
             const bool fixed=b.expedition_footer||multiline;
             int display_size=std::min((b.nectar||b.adult||b.expedition_footer)?14:20,r.font.size);
             const std::string_view version=display_game->version;
-            if(multiline&&b.type&&b.seed_type>0&&!b.planted_detail&&!b.adult&&(version=="158.0"||version=="159.0"))
+            if(multiline&&b.type&&b.seed_type>0&&!b.planted_detail&&!b.adult&&(version=="158.0"||version=="159.0"||version=="159.1"))
                 display_size=seed_summary_font_size(display,r.font.size);
             write_ui(b.title,0x148,!fixed);
             write_ui(b.title,0x14c,fixed?display_size:minimum_font_size(r.font.size));

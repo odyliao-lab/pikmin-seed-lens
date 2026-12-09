@@ -16,6 +16,7 @@ public final class Compatibility {
         if("158.0".equals(version))return 1794902053L;
         if("158.1".equals(version))return 1795053102L;
         if("159.0".equals(version))return 1795997729L;
+        if("159.1".equals(version))return 1796101194L;
         return 0;
     }
     // The native report names the byte-identical renderer profile. Admission
@@ -29,7 +30,7 @@ public final class Compatibility {
         return expected!=0&&expected==code;
     }
     static boolean usesApi32StartupWait(int api,String abi,String version,long code){
-        return api==32&&"x86_64".equals(abi)&&("158.1".equals(version)||"159.0".equals(version))&&extendedProfile(version,code);
+        return api==32&&"x86_64".equals(abi)&&("158.1".equals(version)||"159.0".equals(version)||"159.1".equals(version))&&extendedProfile(version,code);
     }
     static boolean extendedProfile(String version,String code){
         long expected=extendedVersionCode(version);
