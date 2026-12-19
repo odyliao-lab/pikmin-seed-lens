@@ -1,5 +1,9 @@
 # 精確遊戲設定檔與新增版本流程
 
+## 159.5獨立顯示設定（0.22.0／code70）
+
+159.5／1796726485新增獨立ELF及metadata身份，重新核對11個入口與24-byte前綴，保留layout2及庫存欄位。全來源工具必須包含`--game1595`，未知版本、錯code／摘要／指令仍拒絕。完整來源及分層驗收見[159.5設定](GAME1595.md)；不是159.1別名，也不以舊版裝置結果代替新版本。
+
 `0.3.0/code11`新增156.0設定檔，因此採minor／次版本；不是把整段156.x放行。
 該階段156.0只有離線來源比對；2026-11-09已由使用者本人登入，在新API35隔離機以同一原簽章0.4.1完成兩頁名稱／OFF、花苗長字／捲動及遊戲重啟後重新確認再啟用等分項驗收。本人更換樣本後，兩版探險真正離屏返回及OFF亦各自實測；探險長名稱觸發縮字仍待樣本，庫存最長紀念名稱縮字後仍截斷，API31／34未通過，不能稱全部組合成功。
 156.0／156.1的各APK實際證據請看[驗收矩陣](VALIDATION.md)及[0.4.1分項結果](PRODUCT041_QUALIFICATION.md)。
@@ -85,7 +89,7 @@ OFF不必取得新版本的載入資格；不能以新程序替舊UNKNOWN載入�
 
 ```powershell
 python -m unittest discover -s research -p test_profile_evidence.py
-python research/check_profile_sources.py --game1560 <private-1560-folder> --game1561 <private-1561-folder> --game1570 <private-1570-folder> --game1580 <private-1580-folder> --game1581-apks <private-1581-apk-folder> --game1590 <private-1590-folder> --game1591 <private-1591-folder> --output <new-private-report.json>
+python research/check_profile_sources.py --game1560 <private-1560-folder> --game1561 <private-1561-folder> --game1570 <private-1570-folder> --game1580 <private-1580-folder> --game1581-apks <private-1581-apk-folder> --game1590 <private-1590-folder> --game1591 <private-1591-folder> --game1595 <private-1595-folder> --output <new-private-report.json>
 ```
 
 輸出必須是新檔，拒絕覆寫；工具不連裝置、不改來源、不自動核准設定檔。

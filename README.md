@@ -6,9 +6,9 @@
   <img src="docs/images/readme/illustration.jpg" width="260" alt="皮克敏拿著放大鏡觀察花苗的示意插畫">
 </p>
 
-**[下載 0.21.0 預覽版 APK](https://github.com/odyliao-lab/pikmin-control-center-releases/releases/tag/seed-lens-v0.21.0)** · 開發者：odyliao-lab
+**[下載 0.22.0 預覽版 APK](https://github.com/odyliao-lab/pikmin-control-center-releases/releases/tag/seed-lens-v0.22.0)** · 開發者：odyliao-lab
 
-0.21.0 新增遊戲 159.1／1796101194 的精確相容設定，保留既有版本守門。已在 MuMu Android 12／API32 與 Android 15／API35 驗證花苗、成年皮克敏、精華／花瓣及關閉還原；探險詳情、GPS 複製、重開綁定與長時間穩定性待驗。[本版說明](docs/RELEASE_0210.md)
+0.22.0 新增遊戲159.5／1796726485精確設定，保留完整既有功能及舊版本守門。API32隔離機已確認花苗及成年顯示；遊戲音效路徑在透視鏡停止後也會崩潰，精華／花瓣及關閉還原未完成重驗。探險詳情、GPS及其他環境仍待驗。[本版說明](docs/RELEASE_0220.md) · [逐項驗證](docs/VALIDATION.md)
 
 0.20.0 已在 MuMu Android 12（API 32）及 15（API 35）搭配遊戲 159.0（1795997729），驗證冷啟動自動套用、花苗與育苗詳情、成年皮克敏、探險清單與詳情、精華／花瓣、GPS 複製和關閉還原。同機偵測到控制中心時，工具與診斷頁會提示改用獨立模擬器。[驗證紀錄](docs/VALIDATION.md)
 

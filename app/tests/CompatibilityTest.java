@@ -66,6 +66,14 @@ public final class CompatibilityTest {
         expect(Compatibility.rendererVersion("159.1",1795997729L)==null);
         expect(Compatibility.rendererVersion("159.1",1796101195L)==null);
         expect(Compatibility.usesApi32StartupWait(32,"x86_64","159.1",1796101194L));
+        for(int api:new int[]{32,35})expect(Compatibility.blockReason(api,"x86_64","159.5",1796726485L)==null);
+        expect("159.5".equals(Compatibility.rendererVersion("159.5",1796726485L)));
+        expect(Compatibility.rendererVersion("159.5",1796101194L)==null);
+        expect(Compatibility.rendererVersion("159.5",1796726486L)==null);
+        expect(Compatibility.rendererVersion("159.6",1796726485L)==null);
+        expect(Compatibility.usesApi32StartupWait(32,"x86_64","159.5",1796726485L));
+        expect(!Compatibility.usesApi32StartupWait(35,"x86_64","159.5",1796726485L));
+        expect(Compatibility.blockReason(34,"x86_64","159.5",1796726485L)!=null||Compatibility.API34_CANDIDATE);
         System.out.println("CompatibilityTest: "+checks+" passed; API31 candidate="+Compatibility.API31_CANDIDATE+"; API34 candidate="+Compatibility.API34_CANDIDATE+"; no device certification");
     }
 }

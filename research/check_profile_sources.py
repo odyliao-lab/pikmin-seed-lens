@@ -11,8 +11,8 @@ import zipfile
 from pathlib import Path
 import profile_evidence as evidence
 
-REVIEWED_CODES={'156.0':1792142832,'156.1':1793076318,'157.0':1793360009,'158.0':1794902053,'159.0':1795997729,'159.1':1796101194}
-REVIEWED_LAYOUTS={'156.0':1,'156.1':1,'157.0':1,'158.0':1,'159.0':2,'159.1':2}
+REVIEWED_CODES={'156.0':1792142832,'156.1':1793076318,'157.0':1793360009,'158.0':1794902053,'159.0':1795997729,'159.1':1796101194,'159.5':1796726485}
+REVIEWED_LAYOUTS={'156.0':1,'156.1':1,'157.0':1,'158.0':1,'159.0':2,'159.1':2,'159.5':2}
 REVIEWED_ALIASES={'158.1':(1795053102,'158.0')}
 GAME1581_APKS={
     'base.apk':('3c71ef49c664cd331f7a4057816a883f4074080b046e6e433fb11d547f59e3d3','global-metadata.dat','metadata'),
@@ -31,7 +31,7 @@ DISPLAY_HOOKS={
               'public void OnLoggedIn(string serverUrl, string playerId, ByteString {token}) {{ }}'),
     'logout': ('Niantic.Ichigo.Rpc','RpcManager','public void OnLoggedOut() { }'),
 }
-DISPLAY_LOGIN_PARAMETER={'157.0':'backgroundApiToken','158.0':'token','159.0':'token','159.1':'token'}
+DISPLAY_LOGIN_PARAMETER={'157.0':'backgroundApiToken','158.0':'token','159.0':'token','159.1':'token','159.5':'token'}
 INVENTORY_MANAGER=('Niantic.Ichigo.Inventory','InventoryManager')
 INVENTORY_FIELDS=(
     'private long latestServerSideTimestamp',
@@ -40,6 +40,7 @@ INVENTORY_FIELDS=(
 EXPEDITION_DETAIL=evidence.HOOKS['detail'][:2]
 DETAIL_FIELDS=('private IExpeditionData <Expedition>k__BackingField','private bool isFocused')
 METADATA_SHA={
+    '159.5':'899f7c214192cb912c581e6397b15d33473b9e4c2305865546f592a1f0c1097c',
     '158.0':'2de78f3584018ab341dd6b85281453d5b765a66558448ef43f4e0494afd00949',
     '159.1':'aab3cb570481a5b347d9098c29917b2009812d5ca890ca792ba49b6c02993c67',
     '159.0':'aab3cb570481a5b347d9098c29917b2009812d5ca890ca792ba49b6c02993c67',
@@ -170,13 +171,14 @@ def main():
     p.add_argument('--game1581-apks',type=Path,required=True)
     p.add_argument('--game1590',type=Path,required=True)
     p.add_argument('--game1591',type=Path,required=True)
+    p.add_argument('--game1595',type=Path,required=True)
     p.add_argument('--output',type=Path,required=True);a=p.parse_args()
     root=Path(__file__).resolve().parents[1]
     header=root/'native/renderer/game_profiles.h';text=header.read_text()
     profiles=native_profiles(text);aliases=native_aliases(text);detail_fields=native_detail_fields(text)
     display_header=root/'native/renderer/extended_display_profile.h';displays=display_profiles(display_header.read_text())
     results={};rejected=0
-    for version,folder in [('156.0',a.game1560),('156.1',a.game1561),('157.0',a.game1570),('158.0',a.game1580),('159.0',a.game1590),('159.1',a.game1591)]:
+    for version,folder in [('156.0',a.game1560),('156.1',a.game1561),('157.0',a.game1570),('158.0',a.game1580),('159.0',a.game1590),('159.1',a.game1591),('159.5',a.game1595)]:
         signatures=dict(evidence.HOOKS)
         classes=set(evidence.CLASSES)
         if version in displays:
