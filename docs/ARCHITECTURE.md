@@ -1,5 +1,7 @@
 # 架構
 
+0.22.0新增159.5／1796726485獨立基礎及擴充profile，不共用159.1位址或放寬未知版本。完整ELF／metadata身份、11個入口及欄位已獨立核對，保留原顯示、GPS、OFF與載入流程。來源及實測界線見[159.5設定](GAME1595.md)及[驗證紀錄](VALIDATION.md)。
+
 0.15.2／0.15.3 修正 API35 更新安裝回呼：只對明確 session 的非匯出 Activity PendingIntent 加上 creator BAL opt-in，保留 Android 使用者確認與 APK／session／載入互斥守門。確認 Intent 缺失或不能開啟時取消並提示重試；不靜默 Root 安裝。[裝置驗收與版本界線](API35_INSTALLER_FIX.md)。
 
 0.15.0 開發：首次使用入口與本機診斷使用獨立 RootDiagnostic 嚴格解析器，不改載入命令或遠端回報 schema。基本檢查與即時遊戲資格分開；[設計與驗證界線](SETUP_NOTIFICATIONS_UPDATES.md)。
